@@ -196,33 +196,6 @@ This project is managed using **GitHub Projects** with a structured Agile board:
 
 ---
 
-## 📋 Development Roadmap
-
-### Phase 1 — Core Platform *(In Progress)*
-- [x] Angular frontend — routing, layout, auth UI
-- [x] Public workspace browsing
-- [x] Private dashboard & workspace management UI
-- [ ] NestJS backend — Auth, Workspace, File modules
-- [ ] PostgreSQL schema with Prisma migrations
-- [ ] AWS S3 file upload integration
-- [ ] Docker Compose full setup
-- [ ] GitHub Actions CI/CD pipeline
-
-### Phase 2 — AI Features
-- [ ] Anthropic Claude Haiku API integration
-- [ ] Document summarisation
-- [ ] AI-powered Q&A on uploaded content
-- [ ] Flashcard & quiz generation
-- [ ] Workspace-aware AI context (RAG pipeline)
-
-### Phase 3 — Polish & Scale
-- [ ] Refresh token support
-- [ ] Real-time collaboration
-- [ ] Advanced search across workspaces
-- [ ] Performance monitoring & optimisation
-
----
-
 ## 👩‍💻 Author
 
 **Haripriya Pushpamangalam Kesavan**
