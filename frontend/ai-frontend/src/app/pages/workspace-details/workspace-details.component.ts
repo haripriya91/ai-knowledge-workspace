@@ -55,8 +55,8 @@ export class WorkspaceDetailsComponent {
     effect(() => {
       const asset = this.store.selectedAsset();
   
-      if (asset && asset._id !== this.lastProcessedAssetId) {
-        this.lastProcessedAssetId = asset._id;
+      if (asset && asset.id !== this.lastProcessedAssetId) {
+        this.lastProcessedAssetId = asset.id;
        // this.runInitialSummary(asset);
       }
     });

@@ -36,13 +36,16 @@ export class AiService {
     question?: string,
     history?: ChatMessage[],
   ): Observable<AiResult> {
+    console.log('Processing asset:', asset);
+        console.log('Processing asset id:', asset.id);
+
   
     return this.http.post<AiResult>(
       this.API,
       {
         action,
         workspaceId,
-        assetId: asset._id,
+        assetId: asset.id,
         question,
         history,
       },

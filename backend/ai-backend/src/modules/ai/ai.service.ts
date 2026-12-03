@@ -74,6 +74,8 @@ export class AiService {
           };
         }
         const result = await this.getSummary(content);
+        console.log('getSummary', result);
+
         if (asset?.id) {
           await this.prisma.asset.update({
             where: { id: asset.id },
@@ -82,6 +84,7 @@ export class AiService {
             },
           });
         }
+        console.log(result);
         return result;
       }
       case 'flashcards': {
@@ -92,6 +95,7 @@ export class AiService {
           };
         }
         const result = await this.getFlashcards(content);
+        console.log('getFlashcards', result);
 
         if (asset?.id && Array.isArray(result.data)) {
           await this.prisma.asset.update({
@@ -101,7 +105,7 @@ export class AiService {
             },
           });
         }
-
+        console.log(result);
         return result;
       }
       case 'quiz': {
@@ -113,6 +117,7 @@ export class AiService {
         }
 
         const result = await this.getQuiz(content);
+        console.log('getQuiz', result);
 
         if (asset?.id && Array.isArray(result.data)) {
           await this.prisma.asset.update({
@@ -122,6 +127,7 @@ export class AiService {
             },
           });
         }
+        console.log(result);
         return result;
       }
       case 'qna':
@@ -321,6 +327,6 @@ export class AiService {
   }
 
   private safeJson(data: FlashCard[] | QuizItem[]): Prisma.InputJsonValue {
-    return data as unknown as Prisma.InputJsonValue;
+    return JSON.parse(JSON.stringify(data)) as Prisma.InputJsonValue;
   }
 }

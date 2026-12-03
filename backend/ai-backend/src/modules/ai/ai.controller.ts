@@ -29,7 +29,7 @@ export class AiController {
     if (!dto.action || !dto.workspaceId) {
       throw new BadRequestException('Missing required fields');
     }
-
+    console.log('Processing AI request:', dto);
     return this.aiService.processAiRequest(dto);
   }
 
