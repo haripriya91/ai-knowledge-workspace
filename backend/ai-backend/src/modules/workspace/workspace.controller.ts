@@ -1,4 +1,4 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, Param, Patch, Delete } from '@nestjs/common';
 import { WorkspaceService } from './workspace.service';
 import { UseGuards, Post, Body } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt.guard';
@@ -34,6 +34,17 @@ export class WorkspaceController {
   @UseGuards(JwtAuthGuard)
   getMyWorkspaces(@GetUser() user: JwtPayload) {
     return this.workspaceService.getUserWorkspaces(user.userId);
+  }
+
+  @Patch(':id')
+  @UseGuards(JwtAuthGuard)
+  rename(@GetUser() user: JwtPayload, @Param('id') id: string, @Body('name') name: string) {
+    return this.workspaceService.rename(user.userId, id, name);
+  }
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard)
+  remove(@GetUser() user: JwtPayload, @Param('id') id: string) {
+    return this.workspaceService.remove(user.userId, id);
   }
 
   @Post(':id/join')

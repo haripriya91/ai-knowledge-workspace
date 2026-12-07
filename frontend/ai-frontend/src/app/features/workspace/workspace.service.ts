@@ -6,19 +6,19 @@ import { Injectable } from '@angular/core';
 })
 export class WorkspaceService {
 
-  private baseUrl = 'http://localhost:3000/api/workspaces';
+  private baseUrl = '/api/workspaces';
 
   constructor(private http: HttpClient) {}
 
   create(name: string) {
-    return this.http.post<any>('http://localhost:3000/api/workspaces', { name });
+    return this.http.post<any>('/api/workspaces', { name });
   }
 
   getWorkspaceDetails(workspaceId: string) {
-    return this.http.get<any>(`http://localhost:3000/api/workspaces/${workspaceId}`);
+    return this.http.get<any>(`/api/workspaces/${workspaceId}`);
   }
   getPublicWorkspace() {
-    return this.http.get<any>('http://localhost:3000/api/workspaces/publicWorkspaces');
+    return this.http.get<any>('/api/workspaces/publicWorkspaces');
   }
 
   getMyWorkspaces() {

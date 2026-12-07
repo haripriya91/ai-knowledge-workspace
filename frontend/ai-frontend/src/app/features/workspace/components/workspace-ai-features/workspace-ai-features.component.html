@@ -1,14 +1,9 @@
-<div class="space-y-3">
-
-  <h2 class="font-semibold text-lg">AI Tools</h2>
-
-  <div class="flex flex-col gap-2">
-
-    <app-ai-feature-card  (click)="runAction('summary')" icon="💡" title="Summary" description="Generate insights"/>
-    <app-ai-feature-card  (click)="runAction('quiz')" icon="❓" title="QUIZ" description="Ask questions across sources"/>
-    <app-ai-feature-card  (click)="runAction('flashcards')" icon="🧠" title="Flashcards" description="Create study cards"/>
-    <app-ai-feature-card  (click)="runAction('summary')" icon="🔊" title="Audio" description="Listen to documents"/>
-
+<section class="space-y-3 p-2" aria-label="Document tools">
+  <h2 class="font-semibold text-lg">Study tools</h2>
+  <p class="text-sm text-gray-500">Use the selected PDF.</p>
+  <div class="flex flex-col gap-3">
+    <button class="border rounded p-3 text-left disabled:opacity-50" [disabled]="disabled" (click)="actionClicked.emit('summary')">Summary</button>
+    <button class="border rounded p-3 text-left disabled:opacity-50" [disabled]="disabled" (click)="actionClicked.emit('flashcards')">Flashcards</button>
+    <button class="border rounded p-3 text-left disabled:opacity-50" [disabled]="disabled" (click)="actionClicked.emit('quiz')">Quiz</button>
   </div>
-
-</div>
+</section>

@@ -1,12 +1,250 @@
-<!-- Tab container -->
-<section id="hero" class="tab-section md:min-h-screen ">
-  <app-hero-section/>
+<section class="photo-hero" aria-labelledby="hero-title">
+  <img
+    class="hero-image"
+    src="assets/learning/study-desk-hero.png"
+    alt=""
+    width="1859"
+    height="846"
+    fetchpriority="high"
+  />
+  <div class="hero-shade"></div>
+  <div class="hero-copy">
+    <h1 id="hero-title">Think smarter with<br />your own sources.</h1>
+    <p>
+      Ask questions, uncover key ideas, and turn what you read into knowledge
+      you can use.
+    </p>
+  </div>
+  <a class="hero-scroll" routerLink="/" fragment="how-it-works"
+    >Explore how it works <span aria-hidden="true">⌄</span></a
+  >
 </section>
-
-  <section id="how-it-works" class="tab-section min-h-screen">
-    <app-how-it-works />
-  </section>
-
-  <section id="public-workspaces" class="tab-section min-h-screen">
-    <app-public-workspace-section [workspaces]="publicWorkspaces"/>
-  </section>
+<section id="how-it-works" class="how-section" aria-labelledby="how-title">
+  <header class="section-heading">
+    <h2 id="how-title">From your sources to real understanding.</h2>
+    <p>Read less passively. Learn more actively.</p>
+  </header>
+  <div class="feature-row">
+    <app-learning-art kind="chat" />
+    <div>
+      <p class="step">01 · Ask &amp; understand</p>
+      <h3>Ask, follow up, understand.</h3>
+      <p>
+        Explore a concept from your selected source. Ask for a simpler
+        explanation, uncover the main ideas, or follow up on what matters.
+      </p>
+      <div class="mini-conversation">
+        <p class="sample-question">What is active recall?</p>
+        <p>
+          It means retrieving an idea from memory before checking your notes.
+        </p>
+      </div>
+    </div>
+  </div>
+  <div class="feature-row reverse">
+    <div>
+      <p class="step">02 · Practise &amp; remember</p>
+      <h3>Practise what you remember.</h3>
+      <p>
+        Turn your selected PDF into flashcards or a quiz. Think first, flip to
+        check, and revisit the ideas that need another look.
+      </p>
+      <div class="tool-tags"><span>Flashcards</span><span>Quiz</span></div>
+    </div>
+    <div class="paired-art">
+      <app-learning-art kind="quiz" /><app-learning-art kind="flashcards" />
+    </div>
+  </div>
+  <div class="feature-row">
+    <div class="paired-art">
+      <app-learning-art kind="notes" /><app-learning-art kind="collections" />
+    </div>
+    <div>
+      <p class="step">03 · Organise &amp; return</p>
+      <h3>Keep the ideas worth returning to.</h3>
+      <p>
+        A place for personal notes beside each source, and collections that
+        group related workspaces around a course, project or topic.
+      </p>
+      <div class="tool-tags">
+        <span>Notes <small>Planned</small></span
+        ><span>Collections <small>Planned</small></span>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="try-section" aria-labelledby="try-title">
+  <div class="try-layout">
+    <div>
+      <p class="step">Try a study session</p>
+      <h2 id="try-title">See what a source can become.</h2>
+      <p>Choose a tool and explore a short prepared example.</p>
+      <div
+        class="demo-selectors"
+        role="group"
+        aria-label="Choose an example tool"
+      >
+        @for (tool of demoTools; track tool.id) {
+          <button
+            type="button"
+            [attr.aria-pressed]="demoTool() === tool.id"
+            (click)="selectDemo(tool.id)"
+          >
+            {{ tool.label }}
+          </button>
+        }
+      </div>
+    </div>
+    <div
+      class="study-preview"
+      role="region"
+      aria-label="Interactive study example"
+    >
+      <p class="preview-source">
+        Learning notes.pdf <span class="subtle">· Example source</span>
+      </p>
+      @switch (demoTool()) {
+        @case ("chat") {
+          <div class="demo-chat">
+            <p class="demo-user">What is active recall?</p>
+            <p>
+              Active recall means trying to retrieve an idea from memory before
+              checking your notes.
+            </p>
+            <p class="demo-followup" [hidden]="!demoFollowUp()">
+              For example, close your notes and explain three key points aloud.
+              Then check what you missed.
+            </p>
+          </div>
+          <button
+            class="button soft"
+            [attr.aria-pressed]="demoFollowUp()"
+            (click)="demoFollowUp.set(!demoFollowUp())"
+          >
+            {{ demoFollowUp() ? "Back to explanation" : "Give me an example" }}
+          </button>
+        }
+        @case ("summary") {
+          <article class="demo-summary">
+            <h3>A clearer way to revisit what you learn</h3>
+            <ul>
+              <li>Ask questions to clarify unfamiliar ideas.</li>
+              <li>Review a summary to revisit the main points.</li>
+              <li>Use flashcards and quizzes to check what you remember.</li>
+            </ul>
+            <p class="subtle">
+              Example summary of the prepared learning notes.
+            </p>
+          </article>
+        }
+        @case ("flashcards") {
+          <p class="subtle">
+            Card {{ demoIndex() + 1 }} of {{ demoCards.length }}
+          </p>
+          <div class="demo-card" [class.flipped]="demoFlipped()">
+            <div class="demo-card-inner">
+              <div class="demo-face" [attr.aria-hidden]="demoFlipped()">
+                <span class="eyebrow">Question</span>
+                <h3>{{ demoCards[demoIndex()].question }}</h3>
+              </div>
+              <div
+                class="demo-face demo-back"
+                [attr.aria-hidden]="!demoFlipped()"
+              >
+                <span class="eyebrow">Answer</span>
+                <p>{{ demoCards[demoIndex()].answer }}</p>
+              </div>
+            </div>
+          </div>
+          <div class="demo-card-controls">
+            <button
+              class="text-button"
+              aria-label="Previous example card"
+              (click)="nextDemoCard(-1)"
+            >
+              Previous</button
+            ><button
+              class="button primary"
+              [attr.aria-pressed]="demoFlipped()"
+              (click)="demoFlipped.set(!demoFlipped())"
+            >
+              {{ demoFlipped() ? "Back to question" : "Flip card" }}</button
+            ><button
+              class="text-button"
+              aria-label="Next example card"
+              (click)="nextDemoCard(1)"
+            >
+              Next
+            </button>
+          </div>
+        }
+        @case ("quiz") {
+          <fieldset class="demo-quiz">
+            <legend>Which activity is an example of active recall?</legend>
+            @for (
+              option of [
+                "Explaining an idea without looking at your notes",
+                "Reading the same paragraph again",
+                "Highlighting every sentence",
+              ];
+              track option;
+              let i = $index
+            ) {
+              <label
+                ><input
+                  type="radio"
+                  name="demo-answer"
+                  [checked]="demoChoice() === i"
+                  (change)="demoChoice.set(i)"
+                /><span>{{ option }}</span></label
+              >
+            }
+          </fieldset>
+          <p class="demo-feedback" role="status">
+            {{
+              demoChoice() === null
+                ? "Choose an answer to see the feedback."
+                : demoChoice() === 0
+                  ? "Correct. You are retrieving an idea from memory."
+                  : "Try the first option: retrieving an idea from memory is active recall."
+            }}
+          </p>
+        }
+      }
+    </div>
+  </div>
+</section>
+<section id="sources" class="sources-section" aria-labelledby="sources-title">
+  <div class="section-inner">
+    <header class="section-heading">
+      <h2 id="sources-title">Bring your learning material together.</h2>
+      <p>PDFs are supported today. More source types are on the roadmap.</p>
+    </header>
+    <div class="source-types">
+      @for (type of sourceTypes; track type.label) {
+        <article>
+          <app-learning-art [kind]="type.kind" />
+          <h3>{{ type.label }}</h3>
+          <span
+            class="availability"
+            [class.available]="type.status === 'Available'"
+            >{{ type.status }}</span
+          >
+          <p>{{ type.copy }}</p>
+        </article>
+      }
+    </div>
+  </div>
+</section>
+<section
+  id="public-workspaces"
+  class="public-section"
+  aria-labelledby="public-title"
+>
+  <header class="section-heading">
+    <h2 id="public-title">Explore public workspaces.</h2>
+    <p>A starting point for your next question.</p>
+  </header>
+  <app-public-catalogue />
+</section>
+<app-site-footer />

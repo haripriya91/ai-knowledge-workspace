@@ -1,0 +1,100 @@
+<div class="catalogue">
+  <h3 #heading tabindex="-1" class="catalogue-label">
+    Find a subject to explore
+  </h3>
+  <div
+    class="category-filters"
+    role="group"
+    aria-label="Filter public workspaces by category"
+  >
+    @for (categoryName of categories; track categoryName) {
+      <button
+        type="button"
+        [attr.aria-pressed]="category() === categoryName"
+        (click)="selectCategory(categoryName)"
+      >
+        {{ categoryName }}
+      </button>
+    }
+  </div>
+  <p class="catalogue-status" aria-live="polite" aria-atomic="true">
+    Showing {{ start() }}–{{ end() }} of {{ filtered().length }} public
+    workspaces
+  </p>
+  <div class="topic-grid" [class.list-view]="view === 'list'">
+    @for (topic of visible(); track topic.id) {
+      <article class="topic-card">
+        <img
+          [src]="topic.thumbnail"
+          [style.object-position]="
+            topic.photoKey === 'circular' ? 'center bottom' : 'center'
+          "
+          alt=""
+          width="640"
+          height="360"
+          loading="lazy"
+        />
+        <div class="topic-body">
+          <p class="topic-category">{{ topic.category }}</p>
+          <h4>{{ topic.name }}</h4>
+          <p class="topic-description">{{ topic.description }}</p>
+          <p class="source-credit">
+            {{ topic.publisher }} ·
+            <a
+              [href]="topic.licenseUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              referrerpolicy="no-referrer"
+              >{{ topic.license
+              }}<span class="sr-only"> (opens in a new tab)</span></a
+            >
+          </p>
+          <a
+            class="source-link"
+            [href]="topic.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            referrerpolicy="no-referrer"
+            [attr.aria-label]="
+              'Read ' +
+              topic.name +
+              ' at the original source (opens in a new tab)'
+            "
+            >Read source
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+            >
+              <path d="M6 18 18 6M6 6h12v12" /></svg
+          ></a>
+        </div>
+      </article>
+    }
+  </div>
+  <nav class="pagination" aria-label="Public workspace pages">
+    <button
+      class="button secondary"
+      type="button"
+      [disabled]="page() === 1"
+      (click)="goToPage(page() - 1)"
+    >
+      Previous
+    </button>
+    <span aria-current="page">Page {{ page() }} of {{ pageCount() }}</span>
+    <button
+      class="button secondary"
+      type="button"
+      [disabled]="page() === pageCount()"
+      (click)="goToPage(page() + 1)"
+    >
+      Next
+    </button>
+  </nav>
+  <p class="catalogue-note">
+    Each workspace starts with one openly licensed source.
+    <a routerLink="/credits">Source licences and photo credits</a>.
+  </p>
+</div>

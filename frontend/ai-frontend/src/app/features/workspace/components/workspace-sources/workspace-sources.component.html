@@ -1,60 +1,86 @@
-<div class="space-y-4">
-
-  <!-- HEADER -->
-  <div class="flex items-center justify-between">
-
-    <h2 class="font-semibold text-lg">
-      Sources
+<section class="source-list" aria-label="Document sources">
+  <div class="source-list-heading">
+    <h2>
+      Sources <span>{{ assets.length }}</span>
     </h2>
-
-    <button
-      (click)="toggleSources()"
-      class="text-sm text-gray-500">
-      {{ sourcesOpen ? '▾' : '▸' }}
-    </button>
-
+    @if (auth.isLoggedIn()) {
+      <button
+        class="button soft"
+        [disabled]="busy"
+        (click)="error = ''; showUploadModal = true"
+      >
+        + Add PDF
+      </button>
+    }
   </div>
-
-
-  <!-- ADD BUTTON -->
-  <button
-    class="w-full py-2
-           bg-blue-600 text-white
-           rounded-full text-sm
-           hover:bg-blue-700 transition" (click)="addWorkspaceSource()">
-    + Add Source
-  </button>
-
-@if (showUploadModal) {
-  <app-upload-source
-    (close)="closeUpload()"
-    (upload)="uploadFile($event)">
-  </app-upload-source>
-}
-
   @if (loading) {
-    <div>Loading...</div>
+    <p role="status" class="subtle">Loading sources…</p>
   }
-  
-  @if (error) {
-    <div class="error">{{ error }}</div>
+  @if (error && !showUploadModal) {
+    <p role="alert" class="notice error">{{ error }}</p>
   }
-
-  <!-- SOURCE LIST -->
-  @if (sourcesOpen) {
-
-      @if (assets.length === 0) {
-        <div class="text-gray-500 text-sm">No assets found</div>
-      }
-  
-      @for (asset of assets; track asset._id) {
-        <app-source-cards
-          [asset]="asset"
-          (click)="selectAsset(asset)"  
-          ><!--(delete)="deleteAsset(asset._id)" -->
-        </app-source-cards>
-      }
-  
-    }  
-  
-</div>
+  @if (!loading && !assets.length) {
+    <p class="subtle source-empty">
+      {{ auth.isLoggedIn() ? 'Your reading starts here. Add a PDF to begin.' : 'No PDFs have been shared in this workspace yet.' }}
+    </p>
+  }
+  @for (asset of assets; track asset.id) {
+    <article
+      class="source-row"
+      [class.selected]="store.selectedAsset()?.id === asset.id"
+    >
+      <button
+        class="source-select"
+        [attr.aria-pressed]="store.selectedAsset()?.id === asset.id"
+        (click)="selectSource(asset)"
+      >
+        <span class="pdf-icon" aria-hidden="true">PDF</span
+        ><span class="source-copy"
+          ><strong>{{ asset.name }}</strong
+          ><span
+            >PDF{{
+              store.selectedAsset()?.id === asset.id ? " · Selected" : ""
+            }}</span
+          ></span
+        >
+      </button>
+      <details class="source-actions">
+        <summary [attr.aria-label]="'Actions for ' + asset.name">•••</summary>
+        <div>
+          @if (asset.fileUrl) {
+            <a [href]="asset.fileUrl" target="_blank" rel="noopener noreferrer"
+              >Open PDF <span class="sr-only">in a new tab</span></a
+            >
+          }
+          @if (asset.userId === auth.user()?.id) {
+            <label class="replace-action"
+              >Replace PDF<input
+                type="file"
+                accept=".pdf,application/pdf"
+                [disabled]="busy"
+                (change)="replaceAsset(asset, $event)"
+                [attr.aria-label]="'Replace ' + asset.name" /></label
+            ><button
+              class="danger"
+              [disabled]="busy"
+              (click)="deleteAsset(asset)"
+            >
+              Delete source
+            </button>
+          }
+        </div>
+      </details>
+    </article>
+  }
+  @if (busy && !showUploadModal) {
+    <p role="status" class="subtle">Updating source…</p>
+  }
+  @if (showUploadModal) {
+    <app-upload-source
+      [busy]="busy"
+      [serverError]="error"
+      (close)="showUploadModal = false; error = ''"
+      (upload)="uploadFile($event)"
+    />
+  }
+</section>

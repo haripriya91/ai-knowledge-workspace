@@ -1,0 +1,200 @@
+<article class="legal-page">
+  <p class="step">Privacy &amp; trust</p>
+  <h1>Privacy Notice</h1>
+  <p class="legal-lead">
+    How AI Knowledge Workspace handles information in its local-development
+    version.
+  </p>
+  <p class="legal-meta">Last updated: 6 December 2026</p>
+  <nav class="legal-nav" aria-label="Privacy contents">
+    <a routerLink="/privacy" fragment="operator">Operator</a
+    ><a routerLink="/privacy" fragment="information">Information we process</a
+    ><a routerLink="/privacy" fragment="providers">AI &amp; storage</a
+    ><a routerLink="/privacy" fragment="retention">Retention</a
+    ><a routerLink="/privacy" fragment="rights">Your rights</a>
+  </nav>
+  <section id="operator">
+    <h2>1. Who is responsible</h2>
+    <p>
+      AI Knowledge Workspace is operated by Haripriya Pushpamangalam Kesavan in
+      Germany. The application is currently in local development and is not
+      offered as a publicly hosted service.
+    </p>
+    <p>
+      For privacy questions or requests, contact
+      <a [href]="'mailto:' + email">{{ email }}</a
+      >.
+    </p>
+  </section>
+  <section id="information">
+    <h2>2. Information processed and why</h2>
+    <ul>
+      <li>
+        <strong>Accounts:</strong> existing accounts contain an email address, a
+        password hash, an optional name and account timestamps. These are used
+        to sign you in and control access to workspaces. New registration and
+        email-based account recovery are paused in this local version.
+      </li>
+      <li>
+        <strong>Learning material:</strong> workspace titles, source names,
+        uploaded PDFs, extracted document text, and saved AI summaries,
+        flashcards and quizzes are processed to provide the study tools you
+        request.
+      </li>
+      <li>
+        <strong>Conversations:</strong> questions and responses remain in the
+        current page session. Recent conversation turns can be included in
+        follow-up AI requests. Persistent chat-history storage is not
+        implemented.
+      </li>
+      <li>
+        <strong>Technical information:</strong> the local application and
+        configured service providers can process connection and error
+        information needed to deliver requests and troubleshoot failures.
+      </li>
+      <li>
+        <strong>Privacy correspondence:</strong> information you send to the
+        privacy contact is used to respond to your request.
+      </li>
+    </ul>
+    <p>
+      Where personal data is involved, processing necessary to provide requested
+      account and study functions is based on Article 6(1)(b) GDPR. Access
+      control, error handling and protection against misuse rely on the
+      operator’s legitimate interest in a secure and reliable application under
+      Article 6(1)(f). Handling legal privacy obligations relies on Article
+      6(1)(c), where applicable.
+    </p>
+    <p>
+      An email address and password are needed to sign in to a private
+      workspace. You can browse the public catalogue without an account. Uploads
+      and AI questions are optional.
+    </p>
+  </section>
+  <section id="providers">
+    <h2>3. Where information goes</h2>
+    <p>
+      <strong>Local database:</strong> account records, workspace metadata,
+      extracted PDF text and saved study outputs are stored in the configured
+      PostgreSQL database. The current development setup runs PostgreSQL
+      locally.
+    </p>
+    <p>
+      <strong>File storage:</strong> PDF upload uses the configured Amazon Web
+      Services S3 bucket. Running the application locally does not mean an
+      uploaded PDF stays on your computer. Storage access and location depend on
+      the AWS account and bucket configuration.
+    </p>
+    <p>
+      <strong>AI processing:</strong> when you request AI assistance, extracted
+      source text and the relevant question or instructions are sent to
+      Anthropic’s Claude API. Follow-up chat can also send recent conversation
+      turns. A completed saved study output may be returned from the database
+      without a new generation request. AI use is not required to browse the
+      public catalogue.
+    </p>
+    <p>
+      Anthropic and AWS operate internationally; processing locations, retention
+      and any international-transfer arrangements depend on the configured
+      services and provider terms. This application does not promise EU-only
+      processing or zero provider retention. Read
+      <a
+        href="https://privacy.anthropic.com/"
+        target="_blank"
+        rel="noopener noreferrer"
+        referrerpolicy="no-referrer"
+        >Anthropic’s privacy information</a
+      >
+      and the
+      <a
+        href="https://aws.amazon.com/privacy/"
+        target="_blank"
+        rel="noopener noreferrer"
+        referrerpolicy="no-referrer"
+        >AWS Privacy Notice</a
+      >, or contact the operator for information about the development
+      configuration.
+    </p>
+    <p>
+      Do not upload confidential material, sensitive personal information, or
+      other people’s personal data unless you have an appropriate right and
+      lawful basis to use it. The application does not automatically anonymise
+      source content.
+    </p>
+  </section>
+  <section>
+    <h2>4. Browser storage and external links</h2>
+    <p>
+      A sign-in access token is stored in this site’s browser local storage.
+      Signing out removes that token from the browser. Closing the tab alone
+      does not clear local storage. This version does not include advertising
+      trackers, analytics scripts or marketing cookies.
+    </p>
+    <p>
+      Fonts, illustrations and catalogue thumbnails are served with the
+      application. Public catalogue entries link to third-party articles, but
+      their text is not automatically downloaded or sent to AI by the listing.
+      Opening an external source or licence link takes you to that provider,
+      whose privacy notice then applies. External links use a no-referrer
+      policy.
+    </p>
+  </section>
+  <section id="retention">
+    <h2>5. Retention and deletion</h2>
+    <p>
+      Account records, workspaces, source text and saved study outputs remain in
+      the development database until removed by the operator or the relevant
+      deletion function. This version has no automatic retention schedule.
+      Deleting a source or workspace removes its associated stored records and
+      attempts to remove its uploaded file from S3; retained backups or
+      configured storage versions may require separate removal. Local backups
+      are managed by the operator and are not subject to an automatic expiry
+      implemented by this application.
+    </p>
+    <p>
+      Conversation messages are held in page memory rather than saved as chat
+      history in the application database. External providers may retain request
+      data under their own applicable terms. For account deletion, data access
+      or backup-related questions, contact the operator.
+    </p>
+  </section>
+  <section id="rights">
+    <h2>6. Your rights</h2>
+    <p>
+      Subject to the applicable GDPR conditions, you can request access,
+      correction, erasure, restriction of processing and data portability. You
+      can object to processing based on legitimate interests. Where processing
+      is based on consent, you can withdraw that consent without affecting prior
+      lawful processing.
+    </p>
+    <p>
+      Send requests to <a [href]="'mailto:' + email">{{ email }}</a
+      >. Identity verification may be needed before account information is
+      disclosed or changed. You may also complain to a supervisory authority,
+      including the
+      <a
+        href="https://www.lda.bayern.de/de/beschwerde.html"
+        target="_blank"
+        rel="noopener noreferrer"
+        referrerpolicy="no-referrer"
+        >Bavarian State Office for Data Protection Supervision (BayLDA)</a
+      >.
+    </p>
+  </section>
+  <section>
+    <h2>7. AI outputs and changes to this notice</h2>
+    <p>
+      AI outputs can be incomplete or incorrect. Study assistance is not used by
+      this application to make legal or similarly significant automated
+      decisions about you. Check important information against the original
+      source.
+    </p>
+    <p>
+      This notice describes the current local-development version. If hosting,
+      account registration, providers or features change, the notice will need
+      to reflect that change.
+    </p>
+    <p><a routerLink="/credits">View source licences and image credits</a></p>
+  </section>
+</article>
+<app-site-footer />

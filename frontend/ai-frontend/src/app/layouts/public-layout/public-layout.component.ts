@@ -1,14 +1,17 @@
-import { Component } from '@angular/core';
+import { Component, ViewChild, ElementRef } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { HeaderComponent } from '../../shared/components/header/header.component';
-import { FooterComponent } from '../../shared/components/footer/footer.component';
 
 @Component({
   selector: 'app-public-layout',
-  imports: [RouterOutlet, HeaderComponent, FooterComponent],
+  imports: [RouterOutlet, HeaderComponent],
   templateUrl: './public-layout.component.html',
-  styleUrl: './public-layout.component.css'
+  styleUrl: './public-layout.component.css',
 })
 export class PublicLayoutComponent {
-
+  @ViewChild('content') content?: ElementRef<HTMLElement>;
+  focusContent(event: Event) {
+    event.preventDefault();
+    this.content?.nativeElement.focus();
+  }
 }

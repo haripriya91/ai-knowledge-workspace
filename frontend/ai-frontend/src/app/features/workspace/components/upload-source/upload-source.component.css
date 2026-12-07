@@ -1,0 +1,17 @@
+.upload-dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  max-width: min(540px, calc(100vw - 32px));
+  width: 100%;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  color: var(--ink);
+}
+.upload-dialog::backdrop {
+  background: #17152e66;
+}
+.upload-dialog > div {
+  box-shadow: none;
+}

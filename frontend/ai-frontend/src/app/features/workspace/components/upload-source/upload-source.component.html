@@ -1,78 +1,54 @@
-<div class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50">
-
-  <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl p-6 relative animate-fadeIn">
-
-    <!-- Close button 
-    <button 
-      class="absolute top-4 right-4 text-gray-400 hover:text-black text-xl"
-      (click)="close.emit()">
-      ✕
-    </button>-->
-
-    <!-- Header -->
-    <h2 class="text-2xl font-semibold mb-1">Upload Source</h2>
-    <p class="text-sm text-gray-500 mb-5">
-      Add a document or paste a URL
+<dialog
+  #dialog
+  class="upload-dialog"
+  aria-labelledby="upload-title"
+  aria-describedby="upload-help"
+  (cancel)="cancel($event)"
+>
+  <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl p-6 space-y-4">
+    <h2 id="upload-title" class="text-xl font-semibold">Add a PDF source</h2>
+    <p id="upload-help" class="text-sm text-gray-600">
+      Text-based PDFs, up to 5 MB and 100 pages. Scanned documents, DOCX and
+      URLs are not supported in this version.
     </p>
-
-    <!-- Name -->
-    <div class="space-y-1">
-      <label class="text-sm font-medium text-gray-600">Name</label>
-      <input 
-        type="text"
-        placeholder="Optional name"
-        (input)="onNameChange($event)"
-        class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-      />
-    </div>
-
-    <!-- File -->
-    <div class="space-y-1">
-      <label class="text-sm font-medium text-gray-600">Upload File</label>
-      <input 
+    <label class="block"
+      >Name (optional)<input
+        autofocus
+        class="block w-full border rounded p-2"
+        [value]="name"
+        (input)="name = $any($event.target).value"
+        [disabled]="busy"
+    /></label>
+    <label class="block"
+      >PDF file<input
+        class="block w-full border rounded p-2"
         type="file"
+        accept="application/pdf,.pdf"
         (change)="onFileChange($event)"
-        class="w-full border border-dashed border-gray-300 rounded-lg p-3 cursor-pointer hover:border-blue-400"
-      />
-    </div>
-
-    <!-- Divider -->
-    <div class="flex items-center gap-3 my-3">
-      <div class="flex-1 h-px bg-gray-200"></div>
-      <span class="text-xs text-gray-400">OR</span>
-      <div class="flex-1 h-px bg-gray-200"></div>
-    </div>
-
-    <!-- URL -->
-    <div class="space-y-1">
-      <label class="text-sm font-medium text-gray-600">URL</label>
-      <input 
-        type="text"
-        placeholder="https://example.com"
-        (input)="onUrlChange($event)"
-        class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-      />
-    </div>
-
-    <!-- Error -->
-    @if (error) {
-      <p class="text-red-500 text-sm mt-2">{{ error }}</p>
+        [disabled]="busy"
+    /></label>
+    <p class="subtle">
+      Your PDF is stored in the workspace. Its text is sent to Claude when you
+      use AI study tools.
+    </p>
+    @if (error || serverError) {
+      <p role="alert" class="text-red-700">{{ error || serverError }}</p>
     }
-
-    <!-- Actions -->
-    <div class="flex justify-end gap-3 mt-6">
-    <!--   <button 
-        class="px-4 py-2 rounded-lg border text-gray-600 hover:bg-gray-100"
-        (click)="close.emit()">
+    <div class="flex justify-end gap-3">
+      <button
+        class="border rounded px-4 py-2"
+        (click)="close.emit()"
+        [disabled]="busy"
+      >
         Cancel
-      </button>-->
-
-      <button 
-        class="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
-        (click)="submit()">
-        Upload
+      </button>
+      <button
+        class="bg-blue-600 text-white rounded px-4 py-2 disabled:opacity-50"
+        (click)="submit()"
+        [disabled]="busy || !file"
+      >
+        {{ busy ? "Uploading…" : "Upload PDF" }}
       </button>
     </div>
-
   </div>
-</div>
+</dialog>

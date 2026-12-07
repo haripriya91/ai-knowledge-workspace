@@ -1,3 +1,5 @@
+> Latest combined UI and functionality update: see [docs/FINAL_UI_UPDATE.md](docs/FINAL_UI_UPDATE.md). Apply the downloadable update with its guarded installer; keep your existing local environment and database.
+
 # 🧠 AI Knowledge Workspace
 
 > An AI-powered personal knowledge management platform — store, organise, and interact with your learning materials using AI.

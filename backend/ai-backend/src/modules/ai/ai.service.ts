@@ -1,332 +1,312 @@
-// src/ai/ai.service.ts
-import { Injectable, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  ServiceUnavailableException,
+  BadGatewayException,
+} from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
-//import * as fs from 'fs';
-//import * as path from 'path';
 import { AiRequestDto } from './dto/ai-request.dto';
 import { PROMPTS } from './prompts/prompts';
-import { AiResult, FlashCard, QuizItem } from './types/ai.type'; // ← shared types
-import { S3Service } from 'src/common/storage/s3.service';
+import { AiResult, AiMetadata } from './types/ai.type';
 import { PrismaService } from '../prisma/prisma.service';
-import { Prisma } from '@prisma/client';
-import type {
-  TextItem,
-  TextMarkedContent,
-} from 'pdfjs-dist/types/src/display/api';
-
+import { PdfExtractorService } from './pdf-extractor.service';
+import { Prisma, Asset } from '@prisma/client';
+import { parseGeneratedArray } from './structured-results';
+import { randomUUID } from 'crypto';
+import { studyCacheKey } from './cache-key';
+type Job = {
+  controller: AbortController;
+  listeners: Set<(text: string) => void>;
+  text: string;
+  promise: Promise<AiResult>;
+};
 @Injectable()
 export class AiService {
-  private client: Anthropic;
-  private readonly MODEL = 'claude-haiku-4-5';
-  private readonly MAX_TOKENS = 1500;
-
+  // Process-local single-flight only. Multi-instance deployment needs a distributed lock/job store.
+  private jobs = new Map<string, Job>();
   constructor(
-    private readonly s3Service: S3Service,
     private readonly prisma: PrismaService,
-  ) {
-    console.log('API KEY loaded:', !!process.env.CLAUDE_API_KEY);
-    this.client = new Anthropic({
+    private readonly pdf: PdfExtractorService,
+  ) {}
+  private client() {
+    if (!process.env.CLAUDE_API_KEY)
+      throw new ServiceUnavailableException(
+        'Set CLAUDE_API_KEY in the backend .env to use AI tools.',
+      );
+    return new Anthropic({
       apiKey: process.env.CLAUDE_API_KEY,
+      timeout: 90000,
+      maxRetries: 1,
     });
   }
-
-  // ─── MAIN ENTRY POINT ──────────────────────────────────────────
-  async processAiRequest(dto: AiRequestDto): Promise<AiResult> {
+  private model() {
+    return process.env.CLAUDE_MODEL || 'claude-haiku-4-5';
+  }
+  async loadContent(dto: AiRequestDto) {
     const asset = await this.prisma.asset.findUnique({
-      where: {
-        id: dto.assetId,
-      },
+      where: { id: dto.assetId },
     });
-
-    if (!asset) {
-      throw new BadRequestException('Asset not found');
-    }
-
+    if (!asset || asset.workspaceId !== dto.workspaceId)
+      throw new BadRequestException(
+        'Select a source from the current workspace.',
+      );
+    if (asset.type !== 'pdf')
+      throw new BadRequestException('Only PDF sources are supported.');
     let content = asset.extractedText;
-
-    // Extract only once
-    if (!content) {
-      if (asset.filePath) {
-        content = await this.extractFromPdf(asset.filePath);
-      } else if (asset.url) {
-        content = await this.extractFromUrl(asset.url);
-      }
-
-      if (!content) {
-        throw new BadRequestException('No content found');
-      }
-
+    if (!content && asset.filePath) {
+      content = await this.pdf.extract(asset.filePath);
       await this.prisma.asset.update({
-        where: {
-          id: asset.id,
-        },
-        data: {
-          extractedText: content,
-        },
+        where: { id: asset.id },
+        data: { extractedText: content },
       });
     }
+    if (!content?.trim())
+      throw new BadRequestException(
+        'This source has no readable text. Replace it with a text-based PDF.',
+      );
+    if (content.length > 120000)
+      throw new BadRequestException(
+        'This document is too long. Use a shorter PDF.',
+      );
+    return { asset, content };
+  }
+  private prompt(dto: AiRequestDto, content: string) {
     switch (dto.action) {
-      case 'summary': {
-        if (asset?.summaryCache) {
-          return {
-            type: 'summary',
-            data: asset.summaryCache,
-          };
-        }
-        const result = await this.getSummary(content);
-        console.log('getSummary', result);
-
-        if (asset?.id) {
-          await this.prisma.asset.update({
-            where: { id: asset.id },
-            data: {
-              summaryCache: result.data as string,
-            },
-          });
-        }
-        console.log(result);
-        return result;
-      }
-      case 'flashcards': {
-        if (asset?.flashcardCache) {
-          return {
-            type: 'flashcards',
-            data: asset.flashcardCache as unknown as FlashCard[],
-          };
-        }
-        const result = await this.getFlashcards(content);
-        console.log('getFlashcards', result);
-
-        if (asset?.id && Array.isArray(result.data)) {
-          await this.prisma.asset.update({
-            where: { id: asset.id },
-            data: {
-              flashcardCache: this.safeJson(result.data),
-            },
-          });
-        }
-        console.log(result);
-        return result;
-      }
-      case 'quiz': {
-        if (asset?.quizCache) {
-          return {
-            type: 'quiz',
-            data: asset.quizCache as unknown as QuizItem[],
-          };
-        }
-
-        const result = await this.getQuiz(content);
-        console.log('getQuiz', result);
-
-        if (asset?.id && Array.isArray(result.data)) {
-          await this.prisma.asset.update({
-            where: { id: asset.id },
-            data: {
-              quizCache: this.safeJson(result.data),
-            },
-          });
-        }
-        console.log(result);
-        return result;
-      }
+      case 'summary':
+        return PROMPTS.SUMMARY(content);
+      case 'flashcards':
+        return PROMPTS.FLASHCARDS(content);
+      case 'quiz':
+        return PROMPTS.QUIZ(content);
       case 'qna':
-        return this.getQnA(content, dto.question);
-
-      case 'chat':
-        return this.getChat(content, dto.question ?? '', dto.history ?? []);
-
+        if (!dto.question?.trim())
+          throw new BadRequestException('Enter a question.');
+        return PROMPTS.QNA(content, dto.question);
+      case 'chat': {
+        if (!dto.question?.trim())
+          throw new BadRequestException('Enter a message.');
+        const history = (dto.history || []).slice(-12);
+        if (history.reduce((sum, item) => sum + item.text.length, 0) > 24000)
+          throw new BadRequestException(
+            'Conversation is too long. Clear chat and try again.',
+          );
+        return PROMPTS.CHAT(content, dto.question, history);
+      }
       default:
         throw new BadRequestException('Unknown AI action.');
     }
   }
-
-  // ─── CONTENT EXTRACTION ────────────────────────────────────────
-
-  private async extractContent(
-    filePath?: string,
-    url?: string,
-  ): Promise<string | null> {
-    if (filePath) return this.extractFromPdf(filePath);
-    if (url) return this.extractFromUrl(url);
+  private cached(
+    asset: Asset,
+    action: string,
+    key: string,
+    model: string,
+  ): AiResult | null {
+    const meta: AiMetadata = {
+      source: 'cache',
+      model,
+      inputTokens: 0,
+      outputTokens: 0,
+    };
+    if (
+      action === 'summary' &&
+      asset.summaryCache &&
+      asset.summaryCacheKey === key
+    )
+      return {
+        type: action,
+        data: asset.summaryCache,
+        meta: { ...meta, savedAt: asset.summaryCachedAt?.toISOString() },
+      };
+    try {
+      if (
+        action === 'flashcards' &&
+        asset.flashcardCache &&
+        asset.flashcardCacheKey === key
+      )
+        return {
+          type: action,
+          data: parseGeneratedArray(
+            JSON.stringify(asset.flashcardCache),
+            'flashcards',
+          ),
+          meta: { ...meta, savedAt: asset.flashcardCachedAt?.toISOString() },
+        };
+      if (action === 'quiz' && asset.quizCache && asset.quizCacheKey === key)
+        return {
+          type: action,
+          data: parseGeneratedArray(JSON.stringify(asset.quizCache), 'quiz'),
+          meta: { ...meta, savedAt: asset.quizCachedAt?.toISOString() },
+        };
+    } catch {
+      /* Invalid legacy result is regenerated, never cast to a valid study set. */
+    }
     return null;
   }
-
-  async extractFromPdf(fileKey: string): Promise<string> {
-    const s3Object = await this.s3Service.getObject(fileKey);
-    const data = new Uint8Array(s3Object.Body as Buffer);
-
-    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
-    const pdf = await getDocument({ data }).promise;
-
-    const pagePromises = Array.from({ length: pdf.numPages }, async (_, i) => {
-      const page = await pdf.getPage(i + 1);
-      const content = await page.getTextContent();
-
-      return content.items
-        .map((item: TextItem | TextMarkedContent) =>
-          'str' in item ? item.str : '',
-        )
-        .join(' ');
-    });
-
-    const pages = await Promise.all(pagePromises);
-    return pages.join('\n').trim();
-  }
-
-  private async extractFromUrl(url: string): Promise<string> {
-    const response = await fetch(url);
-    const html = await response.text();
-    return html
-      .replace(/<[^>]*>/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
-  // ─── CLAUDE API CALL ───────────────────────────────────────────
-
-  private async callClaude(prompt: string): Promise<string> {
-    const message = await this.client.messages.create({
-      model: this.MODEL,
-      max_tokens: this.MAX_TOKENS,
-      messages: [{ role: 'user', content: prompt }],
-    });
-
-    const block = message.content[0];
-    if (block.type === 'text') {
-      return block.text;
-    }
-    return '';
-  }
-  // ─── CLAUDE API STREAM CALL ───────────────────────────────────────────
-
-  /*private async streamClaude(
-    prompt: string,
-    onChunk: (chunk: string) => void,
-  ): Promise<void> {
-    const stream = this.client.messages.stream({
-      model: this.MODEL,
-      max_tokens: this.MAX_TOKENS,
-      messages: [{ role: 'user', content: prompt }],
-    });
-
-    for await (const event of stream) {
-      if (
-        event.type === 'content_block_delta' &&
-        event.delta.type === 'text_delta'
-      ) {
-        onChunk(event.delta.text);
-      }
-    }
-  }*/
-
-  private async streamClaude(
-    prompt: string,
-    onChunk: (chunk: string) => void,
-  ): Promise<void> {
-    const stream = this.client.messages.stream({
-      model: this.MODEL,
-      max_tokens: this.MAX_TOKENS,
-      messages: [{ role: 'user', content: prompt }],
-    });
-
-    for await (const event of stream) {
-      if (
-        event.type === 'content_block_delta' &&
-        event.delta.type === 'text_delta'
-      ) {
-        onChunk(event.delta.text);
-      }
-    }
-  }
-  // ─── AI ACTIONS ────────────────────────────────────────────────
-
-  async getSummary(content: string): Promise<AiResult> {
-    const prompt = PROMPTS.SUMMARY(content);
-    const result = await this.callClaude(prompt);
-    return { type: 'summary', data: result };
-  }
-
-  /*streamSummary(content: string): Observable<string> {
-    return new Observable((observer) => {
-      const prompt = PROMPTS.SUMMARY(content);
-
-      this.streamClaude(prompt, (chunk) => {
-        observer.next(chunk);
-      })
-        .then(() => observer.complete())
-        .catch((err) => observer.error(err));
-    });
-  }*/
-
-  async streamSummary(
+  private async generate(
+    dto: AiRequestDto,
+    asset: Asset,
     content: string,
-    onChunk: (chunk: string) => void,
-  ): Promise<void> {
-    const prompt = PROMPTS.SUMMARY(content);
-    await this.streamClaude(prompt, onChunk);
-  }
-
-  async getQnA(content: string, question?: string): Promise<AiResult> {
-    if (!question) {
-      throw new BadRequestException('Question is required for Q&A.');
-    }
-    const prompt = PROMPTS.QNA(content, question);
-    const result = await this.callClaude(prompt);
-    return { type: 'qna', question, data: result };
-  }
-
-  async getFlashcards(content: string): Promise<AiResult> {
-    const prompt = PROMPTS.FLASHCARDS(content);
-    const raw = await this.callClaude(prompt);
-    try {
-      const cards = JSON.parse(raw) as FlashCard[];
-      return { type: 'flashcards', data: cards };
-    } catch {
-      return { type: 'flashcards', data: raw };
-    }
-  }
-
-  async getQuiz(content: string): Promise<AiResult> {
-    const prompt = PROMPTS.QUIZ(content);
-    const raw = await this.callClaude(prompt);
-    try {
-      const quiz = JSON.parse(raw) as QuizItem[];
-      return { type: 'quiz', data: quiz };
-    } catch {
-      return { type: 'quiz', data: raw };
-    }
-  }
-
-  async getChat(
-    content: string,
-    message: string,
-    history: { role: string; text: string }[],
+    key: string,
+    model: string,
+    job: Job,
   ): Promise<AiResult> {
-    if (!message) {
-      throw new BadRequestException('Message is required for chat.');
+    if (job.controller.signal.aborted) throw new Error('Generation cancelled');
+    const stream = this.client().messages.stream(
+      {
+        model,
+        max_tokens: dto.action === 'quiz' ? 6500 : 3000,
+        messages: [{ role: 'user', content: this.prompt(dto, content) }],
+      },
+      { signal: job.controller.signal },
+    );
+    for await (const event of stream) {
+      if (
+        event.type === 'content_block_delta' &&
+        event.delta.type === 'text_delta'
+      ) {
+        job.text += event.delta.text;
+        for (const listener of job.listeners) listener(event.delta.text);
+      }
     }
-    const prompt = PROMPTS.CHAT(content, message, history);
-    const result = await this.callClaude(prompt);
-    return { type: 'chat', data: result };
-  }
-
-  async streamChat(
-    content: string,
-    message: string,
-    history: { role: string; text: string }[],
-    onChunk: (chunk: string) => void,
-  ): Promise<void> {
-    if (!message) {
-      throw new BadRequestException('Message is required for chat.');
+    const final = await stream.finalMessage();
+    if (job.controller.signal.aborted) throw new Error('Generation cancelled');
+    if (final.stop_reason === 'max_tokens')
+      throw new BadGatewayException(
+        'AI response reached its output limit. Try a shorter document or narrower question.',
+      );
+    if (!job.text.trim())
+      throw new BadGatewayException('AI returned no text. Please retry.');
+    const data =
+      dto.action === 'flashcards' || dto.action === 'quiz'
+        ? parseGeneratedArray(job.text, dto.action)
+        : job.text;
+    const now = new Date();
+    let change: Prisma.AssetUpdateManyMutationInput | undefined;
+    if (dto.action === 'summary')
+      change = {
+        summaryCache: job.text,
+        summaryCacheKey: key,
+        summaryCachedAt: now,
+      };
+    if (dto.action === 'flashcards')
+      change = {
+        flashcardCache: data as unknown as Prisma.InputJsonValue,
+        flashcardCacheKey: key,
+        flashcardCachedAt: now,
+      };
+    if (dto.action === 'quiz')
+      change = {
+        quizCache: data as unknown as Prisma.InputJsonValue,
+        quizCacheKey: key,
+        quizCachedAt: now,
+      };
+    if (change) {
+      // Do not save an answer for a file that was replaced/deleted during generation.
+      const saved = await this.prisma.asset.updateMany({
+        where: {
+          id: asset.id,
+          workspaceId: asset.workspaceId,
+          filePath: asset.filePath,
+          extractedText: content,
+        },
+        data: change,
+      });
+      if (!saved.count)
+        throw new BadRequestException(
+          'The source changed while generating. Select the current PDF and try again.',
+        );
     }
-
-    const prompt = PROMPTS.CHAT(content, message, history);
-
-    await this.streamClaude(prompt, onChunk);
+    return {
+      type: dto.action,
+      data,
+      question: dto.question,
+      meta: {
+        source: 'generated',
+        model,
+        savedAt: change ? now.toISOString() : undefined,
+        inputTokens: final.usage.input_tokens,
+        outputTokens: final.usage.output_tokens,
+      },
+    };
   }
-
-  private safeJson(data: FlashCard[] | QuizItem[]): Prisma.InputJsonValue {
-    return JSON.parse(JSON.stringify(data)) as Prisma.InputJsonValue;
+  private async run(
+    dto: AiRequestDto,
+    onChunk: (text: string) => void,
+    signal: AbortSignal,
+    onMeta?: (meta: AiMetadata) => void,
+  ): Promise<AiResult> {
+    const { asset, content } = await this.loadContent(dto);
+    if (signal.aborted) throw new Error('Request cancelled');
+    const model = this.model();
+    const key = studyCacheKey(dto.action, content, model);
+    const cached = this.cached(asset, dto.action, key, model);
+    if (cached) {
+      onMeta?.(cached.meta!);
+      if (typeof cached.data === 'string') onChunk(cached.data);
+      return cached;
+    }
+    // Chat is never response-cached: each question/history is a different request.
+    const cacheable = ['summary', 'flashcards', 'quiz'].includes(dto.action);
+    const jobKey = cacheable
+      ? `${asset.id}:${key}`
+      : `${asset.id}:${randomUUID()}`;
+    let job = this.jobs.get(jobKey);
+    // A just-cancelled generation must not be joined by a new request.
+    if (job?.controller.signal.aborted) job = undefined;
+    const source: AiMetadata['source'] = job ? 'shared' : 'generated';
+    if (!job) {
+      const next = {
+        controller: new AbortController(),
+        listeners: new Set<(text: string) => void>(),
+        text: '',
+        promise: undefined!,
+      } as unknown as Job;
+      next.promise = Promise.resolve()
+        .then(() => this.generate(dto, asset, content, key, model, next))
+        .finally(() => {
+          if (this.jobs.get(jobKey) === next) this.jobs.delete(jobKey);
+        });
+      this.jobs.set(jobKey, next);
+      job = next;
+    }
+    const current = job;
+    onMeta?.({ source, model });
+    current.listeners.add(onChunk);
+    if (current.text) onChunk(current.text);
+    let abort: (() => void) | undefined;
+    try {
+      const result = await Promise.race([
+        current.promise,
+        new Promise<never>((_resolve, reject) => {
+          abort = () => reject(new Error('Request cancelled'));
+          signal.addEventListener('abort', abort, { once: true });
+          if (signal.aborted) abort();
+        }),
+      ]);
+      const complete = { ...result, meta: { ...result.meta!, source } };
+      onMeta?.(complete.meta);
+      return complete;
+    } finally {
+      if (abort) signal.removeEventListener('abort', abort);
+      current.listeners.delete(onChunk);
+      if (!current.listeners.size) current.controller.abort();
+    }
+  }
+  processAiRequest(
+    dto: AiRequestDto,
+    signal: AbortSignal = new AbortController().signal,
+  ): Promise<AiResult> {
+    return this.run(dto, () => {}, signal);
+  }
+  async stream(
+    dto: AiRequestDto,
+    onChunk: (text: string) => void,
+    signal: AbortSignal,
+    onMeta?: (meta: AiMetadata) => void,
+  ) {
+    if (!['summary', 'chat'].includes(dto.action))
+      throw new BadRequestException('Only summary and chat support streaming.');
+    await this.run(dto, onChunk, signal, onMeta);
   }
 }

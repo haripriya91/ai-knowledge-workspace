@@ -1,44 +1,65 @@
-import { Component, inject } from '@angular/core';
-import { PublicWorkspaceSectionComponent } from '../../features/home/components/public-workspace-section/public-workspace-section.component';
-import { PrivateWorkspaceSectionComponent } from '../../features/dashboard/components/private-workspace-section/private-workspace-section.component';
-import { AuthService } from '../../features/auth/auth.service';
+import { Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { PublicCatalogueComponent } from '../../features/public-catalogue/public-catalogue.component';
+import { Router } from '@angular/router';
+import { WorkspaceListComponent } from '../../features/workspace/components/workspace-list/workspace-list.component';
 import { WorkspaceService } from '../../features/workspace/workspace.service';
 import { Workspace } from '../../shared/models/workspace.model';
-import { Router } from '@angular/router';
-
-
 @Component({
   selector: 'app-dashboard',
-  imports: [PublicWorkspaceSectionComponent, PrivateWorkspaceSectionComponent],
+  imports: [WorkspaceListComponent, PublicCatalogueComponent],
   templateUrl: './dashboard.component.html',
-  styleUrl: './dashboard.component.css'
+  styleUrl: './dashboard.component.css',
 })
 export class DashboardComponent {
+  private api = inject(WorkspaceService);
+  private router = inject(Router);
+  private destroyRef = inject(DestroyRef);
+  view: 'grid' | 'list' = 'grid';
   activeTab: 'private' | 'public' = 'private';
-  private auth = inject(AuthService);
-  private workspaceService = inject(WorkspaceService);
-  router = inject(Router);
-
-  user = this.auth.user;
   privateWorkspaces: Workspace[] = [];
-  publicWorkspaces: Workspace[] = [];
-
-
-  ngOnInit() {
-    this.workspaceService.getPublicWorkspace().subscribe(data => {
-      this.publicWorkspaces = data;
-    });
-    if (this.auth.isLoggedIn()) {
-      this.auth.getProfile().subscribe();
-      this.workspaceService.getMyWorkspaces().subscribe(data => {
-        this.privateWorkspaces = data;
-      });
-    }
+  error = '';
+  loading = true;
+  creating = false;
+  constructor() {
+    this.load();
   }
-
+  load() {
+    this.loading = true;
+    this.error = '';
+    this.api
+      .getMyWorkspaces()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (data) => {
+          this.privateWorkspaces = data.filter(
+            (workspace: Workspace) => !workspace.isPublic,
+          );
+          this.loading = false;
+        },
+        error: () => {
+          this.loading = false;
+          this.error =
+            'Could not load workspaces. Check your connection and try again.';
+        },
+      });
+  }
   createWorkspace() {
-    this.workspaceService.create('Untitled Workspace').subscribe(res => {
-      this.router.navigate(['/workspace', res.id]);
-    });
+    if (this.creating) return;
+    this.creating = true;
+    this.error = '';
+    this.api
+      .create('Untitled Workspace')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (data) => {
+          this.creating = false;
+          void this.router.navigate(['/workspace', data.id]);
+        },
+        error: (err) => {
+          this.creating = false;
+          this.error = err.error?.message || 'Could not create workspace.';
+        },
+      });
   }
 }

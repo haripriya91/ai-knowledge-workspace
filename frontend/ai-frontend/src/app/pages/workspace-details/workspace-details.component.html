@@ -1,108 +1,515 @@
-
-<div class="md:hidden flex border-b text-sm">
-
-  <button class="flex-1 py-2" (click)="setTab('sources')">Sources</button>
-  <button class="flex-1 py-2" (click)="setTab('chat')">Chat</button>
-  <button class="flex-1 py-2" (click)="setTab('ai')">AI</button>
-
-</div>
-<!-- Main container - height calculated as viewport minus header height -->
-<div class="h-[calc(100vh-64px)] flex flex-col md:grid md:grid-cols-12 gap-4 md:gap-6">
-    <!-- SOURCES -->
-  @if (workspace) {
-  <aside class="col-span-12 md:col-span-3 h-full overflow-hidden"
-  [class.hidden]="activeTab() !== 'sources' && isMobile" >
-    <app-workspace-sources [workspaceId]="workspaceId"
-    [isPublicWorkspace]="workspace.isPublic"/>
-  </aside>
-}
-  <!-- MAIN WORKSPACE -->
-  <main
-  class="col-span-12 md:col-span-8 flex flex-col h-full min-h-0"
-  [class.hidden]="activeTab() !== 'chat' && isMobile">
-      <!-- CHAT WORKSPACE -->
-    <div class="flex flex-col flex-1 bg-gray-50 rounded-xl h-full overflow-hidden">
-  
-      <!-- CHAT HISTORY - THIS IS THE ONLY SCROLLABLE AREA -->
-      <div class="flex-1 overflow-y-auto px-8 py-6 space-y-6 min-h-0">
-
-        <!-- OVERVIEW -->
-        <div class="max-w-3xl text-sm text-gray-700">
-          <h2 class="font-semibold text-lg mb-2">
-            Workspace Overview : {{ workspace?.name || 'Untitled' }}
-          </h2>
-          <p>{{ workspace?.description }}</p>
-        </div>
-      
-        <!-- CHAT -->
-        @for (msg of chatMessages(); track $index) {
-      
-          @if (msg.role === 'user') {
-            <div class="flex justify-end">
-              <div class="bg-blue-600 text-white rounded-2xl px-4 py-3 max-w-xl text-sm">
-                <markdown [data]="msg.text"></markdown>
-              </div>
-            </div>
-          }
-      
-          @if (msg.role === 'assistant') {
-            <div class="max-w-3xl text-sm text-gray-800">
-              @if (streaming() && $last) {
-                <!-- LIVE STREAMING TEXT -->
-                <div class="whitespace-pre-wrap">
-                  {{ msg.text }}
-                </div>
-              } @else {
-                <!-- FINAL MARKDOWN RENDER -->
-                <markdown [data]="msg.text"></markdown>
-              }
-            </div>
-          }
-        }
-
-        <!-- GPT LOADER -->
-        @if (streaming()) {
-
-          <div class="flex items-center gap-2 text-sm text-gray-400">
-
-            <div class="flex gap-1">
-              <span class="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></span>
-
-              <span
-                class="w-2 h-2 bg-gray-400 rounded-full animate-bounce [animation-delay:0.2s]">
-              </span>
-
-              <span
-                class="w-2 h-2 bg-gray-400 rounded-full animate-bounce [animation-delay:0.4s]">
-              </span>
-            </div>
-
-            <span>AI is thinking...</span>
-
-          </div>
-        }     
-      </div>
-  
-      <!-- CHAT INPUT - ALWAYS VISIBLE AT BOTTOM -->
-      <div class="flex-none px-6 py-4 bg-gray-50 border-t border-gray-200">
-        <div class="flex items-center gap-3 bg-white shadow-md rounded-2xl px-5 py-3 w-full max-w-3xl mx-auto">
-          <input [value]="chatInput()" (input)="chatInput.set($any($event.target).value)" class="flex-1 bg-transparent outline-none text-sm" placeholder="Ask something about your sources..." />
-          <button (click)="sendMessage()" class="bg-blue-600 text-white px-4 py-2 rounded-xl text-sm hover:bg-blue-700 transition">
-            Send
+<div class="workspace-page">
+  <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a routerLink="/dashboard">Workspaces</a><span aria-hidden="true">/</span
+    ><span>{{ workspace?.name || "Loading workspace" }}</span>
+  </nav>
+  <header class="workspace-heading">
+    <div>
+      <h1>{{ workspace?.name || "Workspace" }}</h1>
+    </div>
+    @if (canManageWorkspace) {
+      <details
+        #workspaceActions
+        class="workspace-actions"
+        (keydown.escape)="closeActions()"
+      >
+        <summary>Workspace actions</summary>
+        <div>
+          <button (click)="openRename()" [disabled]="busy() || managing">
+            Rename workspace</button
+          ><button
+            class="danger"
+            (click)="deleteWorkspace()"
+            [disabled]="busy() || managing"
+          >
+            Delete workspace
           </button>
         </div>
-  
-        <p class="text-xs text-gray-400 text-center mt-2">
-          Knowledge workspace can be inaccurate; please double check its responses.
-        </p>
-      </div>
-  
+      </details>
+    }
+  </header>
+  @if (loading) {
+    <p role="status">Loading workspace…</p>
+  }
+  @if (error()) {
+    <p role="alert" class="notice error">{{ error() }}</p>
+  }
+  <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">
+    {{ statusMessage() }}
+  </p>
+  @if (workspace) {
+    <button
+      #sourcesToggle
+      class="button secondary mobile-sources-button"
+      (click)="mobileSources.set(!mobileSources())"
+      [attr.aria-expanded]="mobileSources()"
+      aria-controls="sources-region"
+    >
+      {{
+        mobileSources()
+          ? "Back to study"
+          : "Sources (" + store.assets().length + ")"
+      }}
+    </button>
+    <div class="workspace-grid" [class.sources-collapsed]="sourcesCollapsed()">
+      <aside
+        id="sources-region"
+        class="sources-panel"
+        [class.mobile-open]="mobileSources()"
+        aria-label="Workspace sources"
+      >
+        <div class="sources-panel-heading">
+          <span class="eyebrow">Your material</span
+          ><button
+            class="text-button desktop-only"
+            id="collapse-sources"
+            aria-label="Collapse sources"
+            (click)="collapseSources()"
+          >
+            ←
+          </button>
+        </div>
+        <app-workspace-sources
+          [workspaceId]="workspaceId"
+          [isPublicWorkspace]="workspace.isPublic"
+          (sourceSelected)="closeSources()"
+        />
+      </aside>
+      <main class="study-panel" [class.mobile-hidden]="mobileSources()">
+        @if (sourcesCollapsed()) {
+          <button
+            class="text-button desktop-only"
+            id="expand-sources"
+            aria-label="Expand sources"
+            (click)="expandSources()"
+          >
+            Show sources
+          </button>
+        }
+        <div class="study-tabs" role="tablist" aria-label="Study views">
+          @for (tab of tabs; track tab.id; let i = $index) {
+            <button
+              [id]="'study-tab-' + tab.id"
+              role="tab"
+              [attr.aria-selected]="screen() === tab.id"
+              [attr.aria-controls]="'study-panel-' + tab.id"
+              [tabindex]="screen() === tab.id ? 0 : -1"
+              (keydown)="tabKey($event, i)"
+              (click)="selectScreen(tab.id)"
+            >
+              <span class="tab-icon" aria-hidden="true"
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                >
+                  @if (tab.id === "chat") {
+                    <path d="M4 4h16v12H9l-5 4Z" />
+                  } @else if (tab.id === "flashcards") {
+                    <rect x="6" y="7" width="14" height="13" rx="2" />
+                    <path d="M16 4H4v12" />
+                  } @else {
+                    <path d="m5 12 4 4L19 6" />
+                  }</svg></span
+              >{{ tab.label }}
+              @if (
+                pendingAction() === tab.id ||
+                (tab.id === "chat" && pendingAction() === "summary")
+              ) {
+                <span class="tab-spinner" aria-hidden="true"></span
+                ><span class="sr-only">Loading</span>
+              }
+            </button>
+          }
+        </div>
+        <div class="source-context">
+          <span class="source-name"
+            ><span class="pdf-mini" aria-hidden="true">PDF</span
+            >{{
+              store.selectedAsset()?.name || "Choose a PDF to get started"
+            }}</span
+          >
+          @if (!auth.isLoggedIn()) {
+            <a routerLink="/auth/login" class="button soft">Sign in to study</a>
+          } @else if (screen() === "chat") {
+            <button
+              class="button primary"
+              [disabled]="busy() || !store.selectedAsset()"
+              (click)="handleAiAction('summary')"
+            >
+              {{ summaryReady() ? "View summary" : "Summarize PDF" }}
+            </button>
+          }
+        </div>
+        <div #studyContent class="study-content">
+          @for (tab of tabs; track tab.id) {
+            <section
+              [id]="'study-panel-' + tab.id"
+              role="tabpanel"
+              [attr.aria-labelledby]="'study-tab-' + tab.id"
+              [hidden]="screen() !== tab.id"
+              tabindex="0"
+              [attr.aria-busy]="
+                pendingAction() === tab.id ||
+                (tab.id === 'chat' && pendingAction() === 'summary')
+              "
+            >
+              @if (screen() === tab.id) {
+                @if (toolErrors()[tab.id]) {
+                  <p class="notice error" role="alert">
+                    {{ toolErrors()[tab.id] }}
+                  </p>
+                }
+                @if (tab.id === "chat") {
+                  @if (summaryVisible() && summaryText()) {
+                    <article class="summary-block">
+                      <div class="result-heading">
+                        <span class="eyebrow">✦ Document summary</span>
+                        @if (summaryReady()) {
+                          <span class="saved-label">{{
+                            summaryMeta()?.source === "cache"
+                              ? "Saved summary"
+                              : "Summary saved"
+                          }}</span>
+                        }
+                        <button
+                          class="text-button"
+                          aria-label="Hide summary"
+                          (click)="summaryVisible.set(false)"
+                        >
+                          Hide
+                        </button>
+                      </div>
+                      <markdown [data]="summaryText()" />
+                    </article>
+                  }
+                  @if (!chatMessages().length && !summaryVisible()) {
+                    <div class="study-empty">
+                      <span class="empty-symbol" aria-hidden="true">✦</span>
+                      <h2>Make room for understanding.</h2>
+                      <p>
+                        Select a PDF, explore its key ideas, then ask a question
+                        in your own words.
+                      </p>
+                      <p class="subtle">
+                        Summaries and study sets are saved for reuse. Chat stays
+                        in this page session.
+                      </p>
+                    </div>
+                  }
+                  <section aria-label="Conversation">
+                    @for (message of chatMessages(); track $index) {
+                      <article
+                        class="message"
+                        [class.user-message]="message.role === 'user'"
+                      >
+                        <span class="message-role">{{
+                          message.role === "user" ? "You" : "Assistant"
+                        }}</span
+                        ><markdown [data]="message.text" />
+                      </article>
+                    }
+                  </section>
+                  @if (streaming()) {
+                    <div class="loading-inline">
+                      <span class="loading-dot" aria-hidden="true"></span
+                      >{{
+                        pendingAction() === "summary"
+                          ? "Preparing your summary…"
+                          : "Receiving an answer…"
+                      }}<button class="text-button" (click)="stopResponse()">
+                        Stop
+                      </button>
+                    </div>
+                  }
+                }
+                @if (tab.id === "flashcards") {
+                  @if (pendingAction() === "flashcards") {
+                    <div class="study-empty">
+                      <span class="loading-dot" aria-hidden="true"></span>
+                      <h2>Preparing your flashcards</h2>
+                      <p>Finding the important concepts in this PDF…</p>
+                    </div>
+                  } @else if (!flashCards().length) {
+                    <div class="study-empty">
+                      <span class="empty-symbol" aria-hidden="true">▱</span>
+                      <h2>A small question. A stronger memory.</h2>
+                      <p>
+                        Create ten flashcards from your selected PDF. Flip each
+                        card when you’re ready.
+                      </p>
+                      <button
+                        class="button primary"
+                        [disabled]="
+                          busy() || !store.selectedAsset() || !auth.isLoggedIn()
+                        "
+                        (click)="handleAiAction('flashcards')"
+                      >
+                        Generate flashcards
+                      </button>
+                    </div>
+                  } @else {
+                    <div class="study-view-heading">
+                      <div>
+                        <p class="eyebrow">Active recall</p>
+                        <h2>Flashcards</h2>
+                      </div>
+                      <span class="pill"
+                        >Card {{ cardIndex() + 1 }} of
+                        {{ flashCards().length }}</span
+                      >
+                    </div>
+                    <article
+                      class="flashcard"
+                      [class.flipped]="!!revealed()[cardIndex()]"
+                    >
+                      <div class="flashcard-inner">
+                        <div
+                          class="flashcard-face"
+                          [attr.aria-hidden]="!!revealed()[cardIndex()]"
+                        >
+                          <span class="eyebrow">The question</span>
+                          <h3>{{ flashCards()[cardIndex()].question }}</h3>
+                        </div>
+                        <div
+                          class="flashcard-face flashcard-back"
+                          [attr.aria-hidden]="!revealed()[cardIndex()]"
+                        >
+                          <span class="eyebrow">The answer</span>
+                          <p>{{ flashCards()[cardIndex()].answer }}</p>
+                        </div>
+                      </div>
+                    </article>
+                    <button
+                      class="button soft flip-control"
+                      [attr.aria-pressed]="!!revealed()[cardIndex()]"
+                      (click)="reveal(cardIndex())"
+                    >
+                      {{
+                        revealed()[cardIndex()]
+                          ? "Back to question"
+                          : "Flip to answer"
+                      }}
+                    </button>
+                    <div class="card-navigation">
+                      <button
+                        class="button secondary"
+                        aria-label="Previous flashcard"
+                        [disabled]="cardIndex() === 0"
+                        (click)="cardIndex.set(cardIndex() - 1)"
+                      >
+                        ← Previous</button
+                      ><button
+                        class="button primary"
+                        aria-label="Next flashcard"
+                        [disabled]="cardIndex() === flashCards().length - 1"
+                        (click)="cardIndex.set(cardIndex() + 1)"
+                      >
+                        Next →
+                      </button>
+                    </div>
+                  }
+                }
+                @if (tab.id === "quiz") {
+                  @if (pendingAction() === "quiz") {
+                    <div class="study-empty">
+                      <span class="loading-dot" aria-hidden="true"></span>
+                      <h2>Preparing your quiz</h2>
+                      <p>
+                        Turning the document into questions worth thinking
+                        about…
+                      </p>
+                    </div>
+                  } @else if (!quizItems().length) {
+                    <div class="study-empty">
+                      <span class="empty-symbol" aria-hidden="true">✓</span>
+                      <h2>Find out what stayed with you.</h2>
+                      <p>
+                        Answer ten questions, use hints if needed, then review
+                        the explanations.
+                      </p>
+                      <button
+                        class="button primary"
+                        [disabled]="
+                          busy() || !store.selectedAsset() || !auth.isLoggedIn()
+                        "
+                        (click)="handleAiAction('quiz')"
+                      >
+                        Generate quiz
+                      </button>
+                    </div>
+                  } @else {
+                    <div class="study-view-heading">
+                      <div>
+                        <p class="eyebrow">Check your understanding</p>
+                        <h2>Document quiz</h2>
+                      </div>
+                      <span class="pill"
+                        >{{ answered() }} /
+                        {{ quizItems().length }} answered</span
+                      >
+                    </div>
+                    @if (submitted()) {
+                      <div #quizScore tabindex="-1" class="quiz-score">
+                        <span class="eyebrow">Your result</span>
+                        <h3>Score: {{ score() }} / {{ quizItems().length }}</h3>
+                        <p>
+                          Review the explanations below, then try again when
+                          you’re ready.
+                        </p>
+                        <button class="button secondary" (click)="retryQuiz()">
+                          Try this quiz again
+                        </button>
+                      </div>
+                    }
+                    @for (item of quizItems(); track $index; let qi = $index) {
+                      <fieldset class="quiz-question">
+                        <legend>
+                          <span class="question-number">{{ qi + 1 }}</span
+                          >{{ item.question }}
+                        </legend>
+                        @for (option of options; track option) {
+                          <label
+                            class="answer-option"
+                            [class.chosen]="answers()[qi] === option"
+                            [class.correct]="
+                              submitted() && item.answer === option
+                            "
+                            ><input
+                              type="radio"
+                              [name]="'question-' + qi"
+                              [checked]="answers()[qi] === option"
+                              [disabled]="submitted()"
+                              (change)="choose(qi, option)"
+                            /><span>{{ item.options[option] }}</span>
+                            @if (submitted() && item.answer === option) {
+                              <strong class="answer-state"
+                                >Correct answer</strong
+                              >
+                            }
+                          </label>
+                        }
+                        <button
+                          class="text-button"
+                          [attr.aria-expanded]="!!hints()[qi]"
+                          [attr.aria-controls]="'hint-' + qi"
+                          (click)="hint(qi)"
+                        >
+                          {{ hints()[qi] ? "Hide hint" : "Show hint" }}
+                        </button>
+                        <p
+                          [id]="'hint-' + qi"
+                          [hidden]="!hints()[qi]"
+                          class="hint-text"
+                        >
+                          {{ item.hint }}
+                        </p>
+                        @if (submitted()) {
+                          <div class="answer-explanation">
+                            <strong>{{
+                              answers()[qi] === item.answer
+                                ? "Correct."
+                                : "Not quite."
+                            }}</strong>
+                            {{ item.explanation }}
+                          </div>
+                        }
+                      </fieldset>
+                    }
+                    @if (!submitted()) {
+                      <p class="subtle">
+                        Answer all ten questions to check your score.
+                      </p>
+                      <button
+                        class="button primary"
+                        [disabled]="!canSubmitQuiz()"
+                        (click)="submitQuiz()"
+                      >
+                        Check answers
+                      </button>
+                    }
+                  }
+                }
+              }
+            </section>
+          }
+        </div>
+        @if (screen() === "chat") {
+          <div class="chat-composer">
+            <form (submit)="$event.preventDefault(); sendMessage()">
+              <label class="sr-only" for="chat-question"
+                >Question about selected PDF</label
+              ><input
+                id="chat-question"
+                placeholder="Ask about this PDF…"
+                maxlength="4000"
+                [value]="chatInput()"
+                (input)="chatInput.set($any($event.target).value)"
+                [disabled]="
+                  busy() || !store.selectedAsset() || !auth.isLoggedIn()
+                "
+              /><button
+                class="button primary"
+                type="submit"
+                [disabled]="
+                  busy() ||
+                  !chatInput().trim() ||
+                  !store.selectedAsset() ||
+                  !auth.isLoggedIn()
+                "
+              >
+                Send
+              </button>
+            </form>
+            <div class="composer-footer">
+              <p>
+                AI can make mistakes. Check key information against the PDF.
+              </p>
+              <button
+                class="text-button"
+                [disabled]="busy() || !chatMessages().length"
+                (click)="clearChat()"
+              >
+                Clear chat
+              </button>
+            </div>
+          </div>
+        }
+      </main>
     </div>
-  </main>
-
-  <!-- AI TOOLS -->
-  <aside class="col-span-12 md:col-span-1"
-  [class.hidden]="activeTab() !== 'ai' && isMobile">
-    <app-workspace-ai-features [workspaceId]="workspaceId" (actionClicked)="handleAiAction($event)"/>
-  </aside>
+  }
+  <dialog #renameDialog aria-labelledby="rename-title" class="rename-dialog">
+    <form (submit)="$event.preventDefault(); rename()">
+      <h2 id="rename-title">Rename workspace</h2>
+      @if (error()) {
+        <p role="alert" class="notice error">{{ error() }}</p>
+      }
+      <label for="workspace-name">Workspace name</label
+      ><input
+        autofocus
+        id="workspace-name"
+        maxlength="120"
+        [value]="workspaceName"
+        (input)="workspaceName = $any($event.target).value"
+        [disabled]="managing"
+      />
+      <div class="dialog-actions">
+        <button
+          class="button secondary"
+          type="button"
+          (click)="renameDialog.close()"
+          [disabled]="managing"
+        >
+          Cancel</button
+        ><button
+          type="submit"
+          class="button primary"
+          [disabled]="managing || !workspaceName.trim()"
+        >
+          {{ managing ? "Saving…" : "Save name" }}
+        </button>
+      </div>
+    </form>
+  </dialog>
 </div>

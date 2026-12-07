@@ -1,0 +1,145 @@
+[
+  {
+    "key": "renewable",
+    "url": "https://unsplash.com/photos/wind-turbines-are-generating-clean-energy-on-the-landscape-vMwnIlRE1fk",
+    "creator": "Ali Akdemir",
+    "localPath": "assets/photos/public/renewable.webp",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license",
+    "checkedAt": "2026-12-06",
+    "sha256": "11d803f611bcf4ca1afc1b43c72408421db073ef7086a7b24e390bf7f25079c2",
+    "downloadUrl": "https://images.unsplash.com/photo-1741281249111-042d35a85289?auto=format&fit=crop&fm=webp&q=75&w=640&h=360"
+  },
+  {
+    "key": "biodiversity",
+    "url": "https://unsplash.com/photos/a-beautiful-butterfly-perches-on-a-flower-gx32PsmkCeU",
+    "creator": "Nani Williams",
+    "localPath": "assets/photos/public/biodiversity.webp",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license",
+    "checkedAt": "2026-12-06",
+    "sha256": "be85d976bd9e48edabbba93e5e779d9b8a2b06ee5a18a01c652b11b3a4bdc346",
+    "downloadUrl": "https://images.unsplash.com/photo-1754436412960-663b066c6d57?auto=format&fit=crop&fm=webp&q=75&w=640&h=360"
+  },
+  {
+    "key": "circular",
+    "url": "https://unsplash.com/photos/five-colorful-recycling-bins-in-front-of-a-green-hedge-gbc-rHkx4Ws",
+    "creator": "Marco Cassé",
+    "localPath": "assets/photos/public/circular.webp",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license",
+    "checkedAt": "2026-12-06",
+    "sha256": "d7264553bc216e5ebed77ae36081828a368026c5738f6ae7a2f3c21bdb4cb26e",
+    "downloadUrl": "https://images.unsplash.com/photo-1777537915230-be1d2ab6a63f?auto=format&fit=crop&fm=webp&q=75&w=640"
+  },
+  {
+    "key": "fashion",
+    "url": "https://unsplash.com/photos/clothing-hangs-on-a-rack-in-a-minimalist-boutique-pkOSF1frs1g",
+    "creator": "Samuel Sng",
+    "localPath": "assets/photos/public/fashion.webp",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license",
+    "checkedAt": "2026-12-06",
+    "sha256": "2cfbdd81095ce77eacc506d8d37f729ca2bf0352b3e31336fdffd83cd9993c4a",
+    "downloadUrl": "https://images.unsplash.com/photo-1750603247133-1fd1b4e4aca4?auto=format&fit=crop&fm=webp&q=75&w=640&h=360"
+  },
+  {
+    "key": "textiles",
+    "url": "https://unsplash.com/photos/a-close-up-of-several-different-colors-of-fabric-mPCCiE4vpzQ",
+    "creator": "Victor Volkov",
+    "localPath": "assets/photos/public/textiles.webp",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license",
+    "checkedAt": "2026-12-06",
+    "sha256": "ec46f414dcbc922079b27369a7c1ab87ab0ad86a5fd562eed0a1c276dee13d3d",
+    "downloadUrl": "https://images.unsplash.com/photo-1705412877691-70f6913aaa1e?auto=format&fit=crop&fm=webp&q=75&w=640&h=360"
+  },
+  {
+    "key": "munich",
+    "url": "https://unsplash.com/photos/munich-skyline-with-frauenkirche-and-dome-building-FZZ1rJc1FM4",
+    "creator": "Julian Ostarek",
+    "localPath": "assets/photos/public/munich.webp",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license",
+    "checkedAt": "2026-12-06",
+    "sha256": "989463c064e6d2c6ffbbd90dd28e38c951e0988b3233a15a9447e55345dd4dae",
+    "downloadUrl": "https://images.unsplash.com/photo-1775657593015-7061e2f89c74?auto=format&fit=crop&fm=webp&q=75&w=640&h=360"
+  },
+  {
+    "key": "bavaria",
+    "url": "https://unsplash.com/photos/a-scenic-view-of-a-lake-surrounded-by-mountains-4TTxX8dDqVE",
+    "creator": "Ze Paulo",
+    "localPath": "assets/photos/public/bavaria.webp",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license",
+    "checkedAt": "2026-12-06",
+    "sha256": "5135545834fb5a1c4cf5154d9df60c7f5ea4362c1de2611ffdea19d49c38a74c",
+    "downloadUrl": "https://images.unsplash.com/photo-1732908808983-7c5c437f9f15?auto=format&fit=crop&fm=webp&q=75&w=640&h=360"
+  },
+  {
+    "key": "switzerland",
+    "url": "https://unsplash.com/photos/a-mountain-range-with-a-lake-in-the-foreground-VOLlZeB29Ls",
+    "creator": "Christopher Politano",
+    "localPath": "assets/photos/public/switzerland.webp",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license",
+    "checkedAt": "2026-12-06",
+    "sha256": "af7c44c04b2616dc3ff0b1f4d5465ab6c20b7adfa2f7ef1f372d088523eee7d0",
+    "downloadUrl": "https://images.unsplash.com/photo-1700643871692-2d9bb6ca5e79?auto=format&fit=crop&fm=webp&q=75&w=640&h=360"
+  },
+  {
+    "key": "programming",
+    "url": "https://unsplash.com/photos/computer-screen-displaying-code-and-terminal-prompts-N4pwMINNNL8",
+    "creator": "Bernd Dittrich",
+    "localPath": "assets/photos/public/programming.webp",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license",
+    "checkedAt": "2026-12-06",
+    "sha256": "41975d6d3dc013ef4d9637ccd5d675efe33a58b1d742503b00a2f083dcdb1235",
+    "downloadUrl": "https://images.unsplash.com/photo-1774901128275-dcba96786383?auto=format&fit=crop&fm=webp&q=75&w=640&h=360"
+  },
+  {
+    "key": "ai",
+    "url": "https://unsplash.com/photos/close-up-of-a-circuit-board-with-a-processor-Sz5vOCNCDMg",
+    "creator": "unavailable parts",
+    "localPath": "assets/photos/public/ai.webp",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license",
+    "checkedAt": "2026-12-06",
+    "sha256": "4bac17a0d3f82c29d4a3fa2d684c38c07817b71da75fddc97f534e5cf702c668",
+    "downloadUrl": "https://images.unsplash.com/photo-1751887687443-ec4dc66e230d?auto=format&fit=crop&fm=webp&q=75&w=640&h=360"
+  },
+  {
+    "key": "photography",
+    "url": "https://unsplash.com/photos/three-cameras-sitting-on-top-of-a-wooden-table-rQfGPNkJT-w",
+    "creator": "Alexander Jawfox",
+    "localPath": "assets/photos/public/photography.webp",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license",
+    "checkedAt": "2026-12-06",
+    "sha256": "41441867bb842749a8a2c7b40e52d3cc4dcee6d576f8bab4bb42cc94df3d3730",
+    "downloadUrl": "https://images.unsplash.com/photo-1729168650778-c1a0dc923950?auto=format&fit=crop&fm=webp&q=75&w=640&h=360"
+  },
+  {
+    "key": "gardening",
+    "url": "https://unsplash.com/photos/four-handheld-gardening-tools-on-rack-5JDfwOQfIqg",
+    "creator": "Annie Spratt",
+    "localPath": "assets/photos/public/gardening.webp",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license",
+    "checkedAt": "2026-12-06",
+    "sha256": "b456122756f9d1a61e611820b568a9037e48714c9ced750be111fd6a2cd81484",
+    "downloadUrl": "https://images.unsplash.com/photo-1526381805515-3fec2d69e7cc?auto=format&fit=crop&fm=webp&q=75&w=640&h=360"
+  },
+  {
+    "key": "origami",
+    "url": "https://unsplash.com/photos/crane-paper-origami-on-panel-QR2w8DMgsbk",
+    "creator": "insung yoon",
+    "localPath": "assets/photos/public/origami.webp",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license",
+    "checkedAt": "2026-12-06",
+    "sha256": "32ca0a18e50d0f46293e37eed2474cabe63a2312f7d56ab41ce5a63cba85a3c6",
+    "downloadUrl": "https://images.unsplash.com/photo-1572096082109-1ebd232a9b00?auto=format&fit=crop&fm=webp&q=75&w=640&h=360"
+  }
+]

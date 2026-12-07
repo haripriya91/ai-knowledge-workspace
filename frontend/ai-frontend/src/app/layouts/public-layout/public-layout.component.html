@@ -1,8 +1,4 @@
-<div class="tab-page">
-  <app-header />
-
-  <main class="min-h-screen p-6">
-    <router-outlet />
-  </main>
-</div>
-<app-footer />
+<a class="skip-link" href="#home-content" (click)="focusContent($event)"
+  >Skip to content</a
+><app-header />
+<main #content id="home-content" tabindex="-1"><router-outlet /></main>

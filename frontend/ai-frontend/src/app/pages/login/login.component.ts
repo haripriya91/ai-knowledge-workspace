@@ -1,14 +1,18 @@
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, NonNullableFormBuilder, Validators } from '@angular/forms';
-import { Router, ActivatedRoute, RouterLink } from '@angular/router';
+import {
+  ReactiveFormsModule,
+  NonNullableFormBuilder,
+  Validators,
+} from '@angular/forms';
+import { Router, ActivatedRoute } from '@angular/router';
 import { AuthService } from '../../features/auth/auth.service';
 
 @Component({
   selector: 'app-login',
-  imports: [CommonModule, ReactiveFormsModule,RouterLink],
+  imports: [CommonModule, ReactiveFormsModule],
   templateUrl: './login.component.html',
-  styleUrl: './login.component.css'
+  styleUrl: './login.component.css',
 })
 export class LoginComponent {
   private fb = inject(NonNullableFormBuilder);
@@ -21,30 +25,32 @@ export class LoginComponent {
 
   form = this.fb.group({
     email: ['', [Validators.required, Validators.email]],
-    password: ['', Validators.required]
+    password: ['', Validators.required],
   });
 
   submit(): void {
     if (this.form.invalid) return;
-  
+
     this.loading = true;
     this.error = null;
-  
+
     const { email, password } = this.form.getRawValue();
-  
+
     this.auth.login(email, password).subscribe({
       next: () => {
-  
         const returnUrl =
           this.route.snapshot.queryParamMap.get('returnUrl') || '/dashboard';
-  
+
         this.router.navigateByUrl(returnUrl);
       },
-  
-      error: () => {
-        this.error = 'Invalid email or password';
+
+      error: (err) => {
+        this.error =
+          err.error?.message ||
+          err.message ||
+          'Login failed. Check the backend connection.';
         this.loading = false;
-      }
+      },
     });
   }
 }

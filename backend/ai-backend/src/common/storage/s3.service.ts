@@ -1,50 +1,30 @@
-import { Injectable } from '@nestjs/common';
-import { s3 } from '../../config/aws.config';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'crypto';
 
 @Injectable()
 export class S3Service {
-  private bucket = process.env.AWS_S3_BUCKET!;
-
+  private client = new S3Client({ region: process.env.AWS_REGION || 'eu-central-1' });
+  private get bucket(): string {
+    if (!process.env.AWS_S3_BUCKET) throw new ServiceUnavailableException('Set AWS_S3_BUCKET and local AWS credentials/profile to use PDF storage.');
+    return process.env.AWS_S3_BUCKET;
+  }
   async uploadFile(file: Express.Multer.File): Promise<string> {
-    const safeName = file.originalname.replace(/\s+/g, '_');
-
+    const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
     const key = `assets/${randomUUID()}-${safeName}`;
-    await s3
-      .upload({
-        Bucket: this.bucket,
-        Key: key,
-        Body: file.buffer,
-        ContentType: file.mimetype,
-      })
-      .promise();
-
+    await this.client.send(new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: file.buffer, ContentType: 'application/pdf' }));
     return key;
   }
-
   async getSignedUrl(key: string): Promise<string> {
-    return s3.getSignedUrlPromise('getObject', {
-      Bucket: this.bucket,
-      Key: key,
-      Expires: 60 * 5,
-    });
+    return getSignedUrl(this.client, new GetObjectCommand({ Bucket: this.bucket, Key: key }), { expiresIn: 300 });
   }
-
   async deleteFile(key: string): Promise<void> {
-    await s3
-      .deleteObject({
-        Bucket: this.bucket,
-        Key: key,
-      })
-      .promise();
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
   }
-
-  async getObject(key: string): Promise<AWS.S3.GetObjectOutput> {
-    return s3
-      .getObject({
-        Bucket: this.bucket,
-        Key: key,
-      })
-      .promise();
+  async getBuffer(key: string): Promise<Buffer> {
+    const result = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+    if (!result.Body) throw new ServiceUnavailableException('Stored PDF is empty.');
+    return Buffer.from(await result.Body.transformToByteArray());
   }
 }

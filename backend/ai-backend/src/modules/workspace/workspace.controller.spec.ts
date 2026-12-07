@@ -1,18 +1,10 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { WorkspaceController } from './workspace.controller';
-
+import { WorkspaceService } from './workspace.service';
 describe('WorkspaceController', () => {
-  let controller: WorkspaceController;
-
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      controllers: [WorkspaceController],
-    }).compile();
-
-    controller = module.get<WorkspaceController>(WorkspaceController);
-  });
-
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
+  it('passes operation parameters to the service', async () => {
+    const api = { rename: jest.fn().mockResolvedValue({ ok: true }) };
+    const controller = new WorkspaceController(api as unknown as WorkspaceService);
+    await controller.rename({ userId: 'owner' }, 'workspace', 'Renamed');
+    expect(api.rename).toHaveBeenCalledWith('owner', 'workspace', 'Renamed');
   });
 });

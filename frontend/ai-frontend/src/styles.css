@@ -1,80 +1,327 @@
-/* You can add global styles to this file, and also import other style files */
-@import 'tailwindcss';
+@import "tailwindcss";
+@import "./styles/study-tools.css";
+@import "./styles/legal-pages.css";
+@font-face {
+  font-family: "Source Sans 3";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url(/assets/fonts/source-sans-3-latin-ext.woff2) format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Source Sans 3";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url(/assets/fonts/source-sans-3-latin.woff2) format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
 
-/* Tailwind way in class attributes, or you can put in CSS file */
-.tab-section {
-    scroll-margin-top: 4rem; /* same height as header, so anchor scroll stops below sticky header */
+:root {
+  --accent: #087bb7;
+  --accent-hover: #056394;
+  --tint: #eaf5fc;
+  --page: #ffffff;
+  --ink: #172f42;
+  --muted: #536674;
+  --line: #dce5eb;
+  --danger: #a41e36;
+  --success: #236039;
+  font-family:
+    "Source Sans 3",
+    "Segoe UI",
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  color: var(--ink);
+  background: var(--page);
+  font-synthesis: none;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.55;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+button,
+a,
+input,
+textarea {
+  touch-action: manipulation;
+}
+button {
+  cursor: pointer;
+}
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+h1,
+h2,
+h3,
+p {
+  margin-top: 0;
+}
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  color: var(--ink);
+}
+h1 {
+  font-size: clamp(1.75rem, 3vw, 2.6rem);
+  letter-spacing: -0.045em;
+  font-weight: 750;
+}
+h2 {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+h3 {
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+p {
+  margin-bottom: 1rem;
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 0.93rem;
+  text-decoration: none;
+  line-height: 1.35;
+}
+.button:hover {
+  text-decoration: none;
+}
+.primary {
+  background: var(--accent);
+  color: #fff;
+}
+.primary:hover {
+  background: var(--accent-hover);
+}
+.secondary {
+  background: #fff;
+  border-color: #aaaec2;
+  color: var(--ink);
+}
+.soft {
+  background: var(--tint);
+  color: var(--accent);
+}
+.text-button {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  min-height: 44px;
+  padding: 8px;
+  font-weight: 600;
+}
+.danger {
+  color: var(--danger);
+}
+.subtle {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.eyebrow {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  color: var(--accent);
+  font-weight: 750;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 99px;
+  background: var(--tint);
+  color: var(--accent);
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+.notice {
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: #f0eafa;
+  color: #173a76;
+  margin: 12px 0;
+}
+.notice.error {
+  background: #fff0ed;
+  color: #8f1830;
+}
+.skip-link {
+  position: fixed;
+  left: 16px;
+  top: -100px;
+  z-index: 100;
+  background: #fff;
+  color: var(--accent);
+  padding: 12px 18px;
+  border: 2px solid var(--accent);
+  border-radius: 8px;
+}
+.skip-link:focus {
+  top: 12px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+input,
+textarea {
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #8a8fa4;
+  border-radius: 9px;
+  padding: 10px 12px;
+  min-height: 44px;
+  max-width: 100%;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #62697d;
+}
+input[type="radio"] {
+  accent-color: var(--accent);
+  min-height: auto;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+fieldset {
+  min-width: 0;
+}
+markdown {
+  display: block;
+  overflow-wrap: anywhere;
+}
+markdown p,
+markdown ul,
+markdown ol {
+  margin-bottom: 1rem;
+}
+markdown ul {
+  list-style: disc;
+  padding-left: 1.4rem;
+}
+markdown ol {
+  list-style: decimal;
+  padding-left: 1.4rem;
+}
+markdown h1,
+markdown h2,
+markdown h3 {
+  margin: 1.2rem 0 0.7rem;
+}
+markdown code {
+  background: #f0eafa;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+markdown pre {
+  overflow: auto;
+  max-width: 100%;
+  padding: 12px;
+  background: #f1f0f8;
+}
+section[id] {
+  scroll-margin-top: 100px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
-/* Import Swiper styles */
-@import 'swiper/css';
-@import 'swiper/css/pagination';
-@import 'swiper/css/autoplay';
-
-/* Optional: Custom styles for better appearance */
-swiper-container {
-  --swiper-pagination-bottom: 0;
-  --swiper-pagination-color: #4f46e5;
-  --swiper-pagination-bullet-inactive-color: #d1d5db;
-  --swiper-pagination-bullet-inactive-opacity: 1;
-  --swiper-pagination-bullet-size: 12px;
-  --swiper-pagination-bullet-horizontal-gap: 6px;
 }
 
-.swiper-pagination {
-  position: relative !important;
-  margin-top: 2rem !important;
+.eyebrow {
+  font-size: 0.8rem;
+}
+.pill {
+  font-size: 0.8rem;
+}
+body {
+  background: var(--page);
 }
 
-.hiw-step {
-  @apply flex flex-col items-center text-center max-w-40 space-y-2;
+/* Native workspace dialog: shared global focus and modal presentation. */
+.rename-dialog {
+  margin: auto;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  max-width: min(460px, calc(100vw - 32px));
+  width: 100%;
+  color: var(--ink);
 }
-
-.hiw-icon-sm {
-  @apply h-20 w-auto;
+.rename-dialog::backdrop {
+  background: #17152e66;
 }
-
-.hiw-arrow-sm {
-  @apply h-6 w-auto opacity-60 mt-6;
+.rename-dialog label,
+.rename-dialog input {
+  display: block;
+  width: 100%;
+  margin-bottom: 12px;
 }
-/* Ensure steps have equal width on desktop */
-@media (min-width: 768px) {
-  .hiw-step {
-    flex: 1;
-    min-width: 0; /* Allows flex items to shrink below content size */
-    position: relative;
-    z-index: 10; /* Ensure steps are above arrows */
-  }
-  
-  /* If you want the arrows to be centered between steps */
-  .arrow-position {
-    position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
-  }
+.dialog-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-top: 24px;
 }
-/* CSS for arrow positioning */
-@media (min-width: 768px) {
-  .step-with-arrow::after {
-    content: '';
-    position: absolute;
-    right: 0;
-    top: 40px; /* Adjust based on your icon height */
-    width: 24px;
-    height: 24px;
-    background-image: url('assets/illustrations/how-it-works/arrow-right.svg');
-    background-size: contain;
-    background-repeat: no-repeat;
-    opacity: 0.6;
-    transform: translateX(50%);
-  }
-  
-  /* Hide arrow for the last item */
-  .steps-container > div > div:last-child::after {
-    display: none;
-  }
-}
-.mobile-action-btn {
-  @apply rounded-xl bg-gray-100 hover:bg-gray-200
-         py-3 text-sm font-medium transition;
-}
-

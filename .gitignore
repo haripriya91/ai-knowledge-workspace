@@ -145,3 +145,13 @@ mongo_data/
 
 # Ignore SQL migration files (optional)
 **/*.sql
+# Local restart secrets and database archives
+backups/
+.env.compose
+backend/ai-backend/.env
+
+.local-restart-backup/
+
+# Track Prisma migrations while keeping other SQL files ignored.
+!backend/ai-backend/prisma/migrations/*/migration.sql
+!backend/ai-backend/prisma/migrations/migration_lock.toml

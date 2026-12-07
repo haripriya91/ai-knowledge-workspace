@@ -1,129 +1,66 @@
-<header class="sticky top-0 z-50 bg-white shadow px-4 md:px-6 py-3 flex items-center justify-between">
-  <!-- Logo -->
-  <div class="flex items-center gap-2">
-    <button (click)="goHome()">
-      <img src="assets/logo.svg" alt="AI Knowledge Workspace" class="h-7 md:h-8 w-auto"  priority width="100" height="100" />
-    </button>
-  </div>
-
-  <!-- Desktop Menu -->
-  @if (menus.length > 0) {
-  <nav class="hidden md:flex gap-6">
-    @for (menu of menus; track menu.label) {
-    <button class="cursor-pointer px-3 py-1 rounded text-sm font-medium hover:bg-gray-100 transition"
-      (click)="menu.route ? navigate(menu.route) : (menu.sectionId ? scrollToSection(menu.sectionId) : null)">
-      {{ menu.label }}
-    </button>
-    }
-  </nav>
-  }
-  @if (isLoggedIn()) {
-  <div class="relative hidden md:block">
-    <button class="flex items-center gap-2 rounded-full hover:bg-gray-100 px-2 py-1 transition"
-      (click)="profileOpen = !profileOpen">
-      <img src="assets/undraw_profile-pic_fatv.svg" class="h-8 w-8 rounded-full object-cover" alt="Profile" loading="lazy" width="64" height="64"/>
-      <span class="text-sm font-medium text-gray-700 hidden lg:block">
-        {{ user()?.name || 'User' }}
-      </span>
-    </button>
-
-    @if (profileOpen) {
-      <div
-        class="absolute right-0 mt-3 w-72 rounded-xl bg-white shadow-xl z-50"
-      >
-        <!-- Profile Info -->
-        <div class="flex items-center gap-3 p-4">
-          <img
-            src="assets/undraw_profile-pic_fatv.svg"
-            class="h-12 w-12 rounded-full object-cover"
-          />
-          <div>
-            <p class="text-sm font-semibold text-gray-800">
-              {{ user()?.name || 'User' }}
-            </p>
-            <p class="text-xs text-gray-500">
-              {{ user()?.email }}
-            </p>
-          </div>
-        </div>
-    
-        <!-- Actions row -->
-        <div class="flex gap-2 px-4 pb-3">
-          <button
-            class="flex-1 rounded-lg bg-gray-100 hover:bg-gray-200
-                   text-xs font-medium py-2 transition"
-          >
-            Edit profile
-          </button>
-    
-          <button
-            class="flex-1 rounded-lg bg-gray-100 hover:bg-gray-200
-                   text-xs font-medium py-2 transition"
-          >
-            Change password
-          </button>
-        </div>
-    
-        <!-- Logout -->
-        <div class="px-4 pb-4">
-          <button
-            class="w-full rounded-lg py-2 text-sm font-medium
-                   text-red-600 hover:bg-red-50 transition"
-            (click)="logout()"
-          >
-            Logout
-          </button>
-        </div>
-      </div>
-    }
-  </div>
-  }
-
-  <!-- Mobile Menu Button -->
-  <button class="md:hidden p-2 rounded hover:bg-gray-100" (click)="isMobileMenuOpen = true"
-    aria-label="Open mobile menu">
-    <svg class="w-6 h-6 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-    </svg>
-  </button>
-</header>
-
-<!-- Mobile Side Menu -->
-@if (isMobileMenuOpen) {
-<div class="fixed inset-0 z-50 flex">
-  <!-- Overlay -->
-  <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" (click)="isMobileMenuOpen = false"></div>
-
-  <!-- Side Drawer -->
-  <div class="relative w-64 bg-white h-full shadow-lg flex flex-col p-4">
-    <!-- Close Button -->
-    <button class="absolute top-4 right-4 p-2 rounded hover:bg-gray-100" (click)="isMobileMenuOpen = false"
-      aria-label="Close menu">
-      <svg class="w-6 h-6 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-      </svg>
-    </button>
-
-    <!-- Menu Items -->
-    <nav class="mt-8 flex flex-col gap-3">
-      @for (menu of menus; track menu.label) {
-      <button class="w-full text-left px-3 py-2 rounded text-sm font-medium hover:bg-gray-100 transition" (click)="
-              isMobileMenuOpen = false;
-              menu.route ? navigate(menu.route) : (menu.sectionId ? scrollToSection(menu.sectionId) : null)
-            ">
-        {{ menu.label }}
-      </button>
-      }
+<header class="app-header" [class.over-hero]="overHero">
+  <a
+    class="brand"
+    [routerLink]="auth.isLoggedIn() ? '/dashboard' : '/'"
+    aria-label="AI Knowledge Workspace home"
+    ><span class="brand-mark" aria-hidden="true"
+      ><i></i><i></i><i></i><i></i></span
+    ><span
+      >AI Knowledge<br class="brand-break" />
+      Workspace</span
+    ></a
+  >
+  @if (auth.isLoggedIn()) {
+    <nav aria-label="Main navigation">
+      <a routerLink="/dashboard">Dashboard</a>
     </nav>
-    @if (isLoggedIn()) {
-    <div class="mt-6 border-t pt-4">
-      <button class="menu-item w-full">Edit Profile</button>
-      <button class="menu-item w-full">Change Password</button>
-      <button class="menu-item w-full text-red-600" (click)="logout()">
-        Logout
+    <div class="profile" #profile>
+      <button
+        #trigger
+        class="profile-trigger"
+        [attr.aria-label]="
+          'Account options for ' + (auth.user()?.name || auth.user()?.email)
+        "
+        (click)="profileOpen = !profileOpen"
+        [attr.aria-expanded]="profileOpen"
+        aria-controls="profile-panel"
+      >
+        <span class="avatar" aria-hidden="true">{{
+          (auth.user()?.name || auth.user()?.email || "U")
+            .charAt(0)
+            .toUpperCase()
+        }}</span
+        ><span class="profile-name">{{
+          auth.user()?.name || auth.user()?.email
+        }}</span
+        ><span aria-hidden="true">⌄</span>
       </button>
+      @if (profileOpen) {
+        <div id="profile-panel" class="profile-panel">
+          <p class="eyebrow">Signed in as</p>
+          <p class="profile-email">{{ auth.user()?.email }}</p>
+          <a routerLink="/dashboard" (click)="profileOpen = false"
+            >Your workspaces</a
+          ><button (click)="logout()">Sign out</button>
+        </div>
+      }
     </div>
-    }
-  </div>
-</div>
-}
+  } @else if (auth.status() === "checking") {
+    <p role="status" class="subtle">Checking session…</p>
+  } @else if (auth.status() === "unavailable") {
+    <button class="button secondary" (click)="retry()">
+      Retry session check
+    </button>
+  } @else {
+    <nav aria-label="Main navigation" class="guest-nav">
+      <a class="optional-link" routerLink="/" fragment="how-it-works"
+        >How it works</a
+      ><a class="optional-link" routerLink="/" fragment="public-workspaces"
+        >Public workspaces</a
+      ><a class="signin-link" routerLink="/auth/login">Sign in</a
+      ><a class="button primary signup-link" routerLink="/auth/signup"
+        >Sign up</a
+      >
+    </nav>
+  }
+</header>

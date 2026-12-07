@@ -1,0 +1,12 @@
+.login-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 24px;
+}
+.login-form button {
+  margin-top: 12px;
+}
+.login-form label {
+  font-size: 0.88rem;
+  font-weight: 600;
+}

@@ -1,95 +1,76 @@
-<!-- DESKTOP SIDEBAR -->
-<aside
-  class="hidden md:flex h-screen sticky top-0
-         transition-all duration-300
-         bg-gray-50 border-r"
-  [class.w-50]="!collapsed"
-  [class.w-16]="collapsed"
+<div class="desktop-navigation">
+  <button
+    class="collapse-toggle"
+    (click)="toggleCollapse()"
+    [attr.aria-expanded]="!collapsed"
+    aria-controls="desktop-navigation"
+    [attr.aria-label]="collapsed ? 'Expand navigation' : 'Collapse navigation'"
+  >
+    <span aria-hidden="true">☰</span>
+  </button>
+  <nav id="desktop-navigation" aria-label="Application navigation">
+    <ng-container *ngTemplateOutlet="links" />
+  </nav>
+</div>
+<button
+  class="mobile-navigation-toggle button secondary"
+  (click)="openMobile()"
+  aria-haspopup="dialog"
 >
-  <div class="flex flex-col h-full relative w-full">
-
-    <!-- Menu -->
-    <nav class="flex-1 px-3 py-4">
-      <div class="flex flex-col gap-3">
-        <a
-          routerLink="/workspaces"
-          class="sidebar-item flex flex-col items-center gap-1 px-2 py-3 rounded-lg hover:bg-gray-100 transition-colors"
-        >
-          <div class="text-xl">🗂️</div>
-          @if (!collapsed) {
-            <span class="text-sm font-medium text-center">Workspaces</span>
-          }
-        </a>
-
-        <a
-          routerLink="/collections"
-          class="sidebar-item flex flex-col items-center gap-1 px-2 py-3 rounded-lg hover:bg-gray-100 transition-colors"
-        >
-          <div class="text-xl">📁</div>
-          @if (!collapsed) {
-            <span class="text-sm font-medium text-center">Collections</span>
-          }
-        </a>
-
-        <a
-          routerLink="/ai"
-          class="sidebar-item flex flex-col items-center gap-1 px-2 py-3 rounded-lg hover:bg-gray-100 transition-colors"
-        >
-          <div class="text-xl">🤖</div>
-          @if (!collapsed) {
-            <span class="text-sm font-medium text-center">AI Assistant</span>
-          }
-        </a>
-      </div>
-    </nav>
-
-    <!-- Collapse Toggle -->
+  ☰ <span>Navigation</span>
+</button>
+<dialog #drawer class="navigation-drawer" aria-labelledby="navigation-title">
+  <div class="drawer-heading">
+    <h2 id="navigation-title">Navigation</h2>
     <button
-      class="absolute top-1/2 -right-3
-             h-6 w-6 rounded-full bg-white border shadow
-             flex items-center justify-center
-             hover:bg-gray-100 transition z-10"
-      (click)="toggleCollapse()"
+      class="text-button"
+      aria-label="Close navigation"
+      (click)="closeMobile()"
     >
-      <svg
-        class="w-4 h-4 transition-transform"
-        [class.rotate-180]="collapsed"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-          d="M15 19l-7-7 7-7" />
-      </svg>
+      ✕
     </button>
   </div>
-</aside>
-
-<!-- MOBILE SIDEBAR -->
-@if (mobileOpen) {
-  <div class="fixed inset-0 z-50 md:hidden">
-    <!-- Overlay -->
-    <div
-      class="absolute inset-0 bg-black/40"
-      (click)="closeMobile()"
-    ></div>
-
-    <!-- Drawer -->
-    <aside
-      class="absolute left-0 top-0 h-full w-64 bg-white shadow-xl p-4"
+  <nav aria-label="Mobile application navigation">
+    <ng-container *ngTemplateOutlet="links" />
+  </nav>
+</dialog>
+<ng-template #links>
+  <a routerLink="/" class="nav-link" aria-label="Home"
+    ><svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.7"
+      aria-hidden="true"
     >
-      <button
-        class="mb-6 p-2 rounded hover:bg-gray-100"
-        (click)="closeMobile()"
-      >
-        ✕
-      </button>
-
-      <nav class="space-y-3">
-        <a routerLink="/workspaces" (click)="closeMobile()">Workspaces</a>
-        <a routerLink="/collections" (click)="closeMobile()">Collections</a>
-        <a routerLink="/ai" (click)="closeMobile()">AI Assistant</a>
-      </nav>
-    </aside>
+      <path d="m3 10 9-7 9 7v11h-7v-7h-4v7H3z" /></svg
+    ><span class="nav-label">Home</span></a
+  >
+  <a
+    routerLink="/dashboard"
+    class="nav-link"
+    [class.active]="routerUrlIsWorkspace"
+    routerLinkActive="route-active"
+    aria-label="Workspaces"
+    ><svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.7"
+      aria-hidden="true"
+    >
+      <path d="m3 7 9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5" /></svg
+    ><span class="nav-label">Workspaces</span></a
+  >
+  <div class="nav-link planned" aria-label="Collections, planned">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.7"
+      aria-hidden="true"
+    >
+      <path d="M3 5h7l2 3h9v12H3z" /></svg
+    ><span class="nav-label">Collections <small>Planned</small></span>
   </div>
-}
+</ng-template>

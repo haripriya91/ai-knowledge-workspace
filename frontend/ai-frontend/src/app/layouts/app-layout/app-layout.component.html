@@ -1,11 +1,7 @@
-<div class="tab-page">
-  <app-header />
-
-  <div class="flex min-h-screen">
-    <app-sidebar />
-  
-    <main class="flex-1 p-6">
-      <router-outlet />
-    </main>
+<a class="skip-link" href="#app-content">Skip to content</a><app-header />
+<div class="app-shell">
+  <app-sidebar />
+  <div class="app-content" id="app-content" tabindex="-1">
+    <router-outlet />
   </div>
 </div>

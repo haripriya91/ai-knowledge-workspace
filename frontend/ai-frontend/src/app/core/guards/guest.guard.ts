@@ -1,8 +1,17 @@
-import { CanActivateFn,  Router } from '@angular/router';
+import { CanActivateFn, Router } from '@angular/router';
 import { inject } from '@angular/core';
-
-export const guestGuard: CanActivateFn = (route, state) => {
-  return localStorage.getItem('access_token')
-    ? inject(Router).createUrlTree(['/dashboard'])
-    : true;
+import { map } from 'rxjs';
+import { AuthService } from '../../features/auth/auth.service';
+export const guestGuard: CanActivateFn = () => {
+  const auth = inject(AuthService),
+    router = inject(Router);
+  return auth
+    .restore()
+    .pipe(
+      map((status) =>
+        status === 'authenticated'
+          ? router.createUrlTree(['/dashboard'])
+          : true,
+      ),
+    );
 };
