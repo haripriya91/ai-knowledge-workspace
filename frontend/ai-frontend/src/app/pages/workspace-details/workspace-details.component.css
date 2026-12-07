@@ -100,8 +100,6 @@
   flex-shrink: 0;
 }
 .study-tabs > [role="tab"] {
-  min-height: 58px;
-  padding: 12px 4px;
   border: 0;
   border-bottom: 3px solid transparent;
   background: none;
@@ -278,17 +276,6 @@
   display: none;
 }
 @media (max-width: 1100px) {
-  .workspace-grid {
-    grid-template-columns: 200px minmax(0, 1fr);
-    gap: 16px;
-  }
-  .workspace-heading .eyebrow {
-    display: none;
-  }
-  .study-tabs {
-    gap: 16px;
-    padding: 0 16px;
-  }
   .source-context {
     padding: 12px 16px;
   }
@@ -297,9 +284,6 @@
   }
 }
 @media (max-width: 767px) {
-  .workspace-page {
-    padding: 20px 16px;
-  }
   .workspace-heading {
     align-items: flex-start;
   }
@@ -364,9 +348,6 @@
     justify-content: space-around;
     gap: 8px;
   }
-  .study-tabs > [role="tab"] {
-    font-size: 0.9rem;
-  }
   .flashcard {
     padding: 24px 20px;
   }
@@ -387,9 +368,6 @@
   }
   .chat-composer .button {
     padding: 10px 12px;
-  }
-  .composer-footer p {
-    font-size: 0.65rem;
   }
   .study-view-heading {
     flex-wrap: wrap;
@@ -559,5 +537,66 @@
   .tab-spinner,
   .loading-dot {
     animation: none;
+  }
+}
+
+/* Keep fixed controls compact enough for short laptop and landscape views. */
+.study-tabs {
+  overflow-x: auto;
+}
+.study-tabs > [role="tab"] {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.mobile-sources-button {
+  margin-bottom: 0;
+}
+@media (max-height: 600px) {
+  .workspace-page {
+    padding: 4px 12px;
+  }
+  .breadcrumbs {
+    display: none;
+  }
+  .workspace-heading {
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .workspace-heading > div {
+    min-width: 0;
+    flex: 1;
+  }
+  .workspace-heading h1 {
+    font-size: 1.25rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .study-tabs {
+    padding: 0 6px;
+  }
+  .source-context {
+    flex-wrap: nowrap;
+    padding: 6px 12px;
+    gap: 8px;
+  }
+  .source-name {
+    flex: 1;
+    white-space: nowrap;
+  }
+  .chat-composer {
+    padding: 4px 12px;
+  }
+  .chat-composer input {
+    padding: 8px 10px;
+  }
+  .composer-footer {
+    align-items: center;
+    gap: 8px;
+  }
+  .composer-footer p {
+    margin: 4px 0;
+    font-size: 0.75rem;
   }
 }

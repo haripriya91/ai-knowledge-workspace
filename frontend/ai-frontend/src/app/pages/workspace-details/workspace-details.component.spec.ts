@@ -66,6 +66,7 @@ describe('Workspace viewport layout', () => {
     await TestBed.inject(Router).navigateByUrl('/workspace/w');
     fixture.detectChanges();
     await fixture.whenStable();
+    await document.fonts.ready;
     fixture.detectChanges();
     return fixture;
   }
@@ -90,6 +91,13 @@ describe('Workspace viewport layout', () => {
     expect(composer.height).toBeGreaterThan(50);
     expect(messages.clientHeight).toBeGreaterThan(60);
     expect(messages.scrollHeight).toBeGreaterThan(messages.clientHeight);
+    messages.scrollTop = messages.scrollHeight;
+    expect(messages.scrollTop).toBeGreaterThan(0);
+    expect(
+      element.querySelector('.chat-composer')!.getBoundingClientRect().bottom,
+    ).toBe(composer.bottom);
+    const content = element.querySelector('.app-content') as HTMLElement;
+    expect(content.scrollHeight).toBeLessThanOrEqual(content.clientHeight + 1);
     expect(
       element.querySelector('.app-content')!.scrollHeight,
     ).toBeLessThanOrEqual(window.innerHeight);

@@ -7,6 +7,21 @@
     <div>
       <h1>{{ workspace?.name || "Workspace" }}</h1>
     </div>
+    @if (workspace) {
+      <button
+        #sourcesToggle
+        class="button secondary mobile-sources-button"
+        (click)="mobileSources.set(!mobileSources())"
+        [attr.aria-expanded]="mobileSources()"
+        aria-controls="sources-region"
+      >
+        {{
+          mobileSources()
+            ? "Back to study"
+            : "Sources (" + store.assets().length + ")"
+        }}
+      </button>
+    }
     @if (canManageWorkspace) {
       <details
         #workspaceActions
@@ -38,19 +53,6 @@
     {{ statusMessage() }}
   </p>
   @if (workspace) {
-    <button
-      #sourcesToggle
-      class="button secondary mobile-sources-button"
-      (click)="mobileSources.set(!mobileSources())"
-      [attr.aria-expanded]="mobileSources()"
-      aria-controls="sources-region"
-    >
-      {{
-        mobileSources()
-          ? "Back to study"
-          : "Sources (" + store.assets().length + ")"
-      }}
-    </button>
     <div class="workspace-grid" [class.sources-collapsed]="sourcesCollapsed()">
       <aside
         id="sources-region"
