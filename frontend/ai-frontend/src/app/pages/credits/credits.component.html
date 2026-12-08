@@ -1,0 +1,162 @@
+<article class="legal-page">
+  <h1>Sources &amp; image credits</h1>
+  <p class="legal-lead">
+    The people and open resources behind the public catalogue.
+  </p>
+  <p class="legal-meta">Licences checked: 6 December 2026</p>
+  <section>
+    <h2>Public learning sources</h2>
+    <p>
+      The catalogue contains original short descriptions and links to the listed
+      articles. It does not import article text or generate summaries. The
+      licence shown below applies to the source’s text; embedded photographs,
+      videos, code and trademarks may have separate terms.
+    </p>
+    <p>
+      Wikipedia and Wikivoyage text uses CC BY-SA 4.0, subject to page-specific
+      notices. MDN documentation uses CC BY-SA 2.5 or later; code samples have
+      separate conditions. The selected Google documentation uses CC BY 4.0,
+      except where noted. Reusing or adapting source text requires attribution
+      and the applicable licence conditions, including ShareAlike where
+      relevant.
+    </p>
+    <div class="legal-table">
+      <table>
+        <caption class="sr-only">
+          All 18 public catalogue sources and their text licences
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Source</th>
+            <th scope="col">Credit</th>
+            <th scope="col">Text licence</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (topic of topics; track topic.id) {
+            <tr>
+              <td>
+                <a
+                  [href]="topic.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  referrerpolicy="no-referrer"
+                  >{{ topic.name }}</a
+                >
+              </td>
+              <td>{{ topic.publisher }}</td>
+              <td>
+                <a
+                  [href]="topic.licenseUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  referrerpolicy="no-referrer"
+                  >{{ topic.license }}</a
+                >
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Publisher policies:
+      <a
+        href="https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use"
+        target="_blank"
+        rel="noopener noreferrer"
+        referrerpolicy="no-referrer"
+        >Wikimedia</a
+      >,
+      <a
+        href="https://en.wikivoyage.org/wiki/Wikivoyage:Copyleft"
+        target="_blank"
+        rel="noopener noreferrer"
+        referrerpolicy="no-referrer"
+        >Wikivoyage</a
+      >,
+      <a
+        href="https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Attrib_copyright_license"
+        target="_blank"
+        rel="noopener noreferrer"
+        referrerpolicy="no-referrer"
+        >MDN</a
+      >,
+      <a
+        href="https://developers.google.com/terms/site-policies"
+        target="_blank"
+        rel="noopener noreferrer"
+        referrerpolicy="no-referrer"
+        >Google for Developers</a
+      >.
+    </p>
+  </section>
+  <section>
+    <h2>Catalogue photographs</h2>
+    <p>
+      These images were listed as free under the
+      <a
+        href="https://unsplash.com/license"
+        target="_blank"
+        rel="noopener noreferrer"
+        referrerpolicy="no-referrer"
+        >Unsplash License</a
+      >
+      when checked. They are served locally with the application, resized and
+      cropped for thumbnails. The photographs illustrate the topic and are not
+      supplied by, or endorsed by, the article publishers.
+    </p>
+    <div class="credit-grid">
+      @for (photo of photos; track photo.key) {
+        <div class="photo-credit">
+          <img
+            [src]="photo.localPath"
+            [style.object-position]="
+              photo.key === 'circular' ? 'center bottom' : 'center'
+            "
+            alt=""
+            width="640"
+            height="360"
+            loading="lazy"
+          />
+          <p>
+            <a
+              [href]="photo.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              referrerpolicy="no-referrer"
+              >Photo by {{ photo.creator }}</a
+            >
+            on Unsplash
+          </p>
+        </div>
+      }
+    </div>
+  </section>
+  <section>
+    <h2>Original visual assets</h2>
+    <p>
+      The photographic-style study-desk background and colourful learning
+      illustrations were generated with AI for this project. They are not real
+      user screenshots, photographs of real users, or copies of the paid
+      reference illustrations. Decorative screens and handwriting are
+      illustrative.
+    </p>
+  </section>
+  <section>
+    <h2>Typeface</h2>
+    <p>
+      Source Sans 3, copyright Adobe, is distributed with the application under
+      the
+      <a href="assets/fonts/OFL.txt" target="_blank" rel="noopener noreferrer"
+        >SIL Open Font License 1.1</a
+      >. Font files are served locally; no Google Fonts request is made when you
+      view the site.
+    </p>
+  </section>
+  <p>
+    <a routerLink="/privacy">Privacy Notice</a> ·
+    <a routerLink="/">Back to home</a>
+  </p>
+</article>
+<app-site-footer />

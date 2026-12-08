@@ -60,7 +60,7 @@ export class AssetController {
 
   @Patch(':assetId/file')
   @UseGuards(JwtAuthGuard)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
   replaceFile(
     @GetUser() user: JwtPayload,
     @Param('assetId') assetId: string,

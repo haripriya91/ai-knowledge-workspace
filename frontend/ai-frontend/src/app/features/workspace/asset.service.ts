@@ -6,13 +6,13 @@ import { Injectable } from '@angular/core';
 })
 export class AssetService {
 
-  private baseUrl = 'http://localhost:3000/api/assets';
+  private baseUrl = '/api/assets';
 
   constructor(private http: HttpClient) {}
 
   createAsset(formData: FormData) {
     return this.http.post<any>(
-      'http://localhost:3000/api/assets',
+      '/api/assets',
       formData
     );
   }
@@ -22,7 +22,12 @@ export class AssetService {
   }
 
   getPublicAssets(workspaceId: string) {
-    return this.http.get<any>(`http://localhost:3000/api/assets/publicAssets/${workspaceId}`);
+    return this.http.get<any>(`/api/assets/publicAssets/${workspaceId}`);
+  }
+
+  replace(id: string, file: File) {
+    const body = new FormData(); body.append('file', file);
+    return this.http.patch(`${this.baseUrl}/${id}/file`, body);
   }
 
   delete(id: string) {

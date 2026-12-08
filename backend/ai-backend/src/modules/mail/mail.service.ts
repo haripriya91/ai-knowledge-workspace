@@ -1,62 +1,21 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { Resend } from 'resend';
 
 @Injectable()
 export class MailService {
-  private resend = new Resend(process.env.MAIL_API_KEY);
-
   async sendEmail(to: string, subject: string, html: string) {
-    await this.resend.emails.send({
-      from: process.env.MAIL_FROM!,
-      to,
-      subject,
-      html,
-    });
+    if (process.env.MAIL_ENABLED !== 'true' || !process.env.MAIL_API_KEY || !process.env.MAIL_FROM) {
+      throw new ServiceUnavailableException('Email registration is paused. Use an existing local account.');
+    }
+    const result = await new Resend(process.env.MAIL_API_KEY).emails.send({ from: process.env.MAIL_FROM, to, subject, html });
+    if (result.error) throw new ServiceUnavailableException('Email delivery failed. Please try again later.');
   }
-
-  // 1️⃣ Initial registration email with activation link
   async sendActivationEmail(email: string, token: string) {
-    const activationLink = `${process.env.FRONTEND_URL}/api/auth/activate?token=${token}`;
-
-    const html = `
-      <h2>Activate Your Account</h2>
-      <p>Click below to activate:</p>
-      <a href="${activationLink}">Activate Account</a>
-    `;
-
-    await this.sendEmail(email, 'Activate your account', html);
+    return this.sendEmail(email, 'Activate your account', `<a href="${process.env.FRONTEND_URL}/api/auth/activate?token=${token}">Activate account</a>`);
   }
-
-  // 2️⃣ Registration success
-  async sendRegistrationSuccess(email: string) {
-    const html = `
-      <h2>Registration Successful</h2>
-      <p>Your account is now active.</p>
-    `;
-
-    await this.sendEmail(email, 'Welcome!', html);
-  }
-
-  // 3️⃣ Forgot password
+  async sendRegistrationSuccess(email: string) { return this.sendEmail(email, 'Welcome!', 'Your account is active.'); }
   async sendForgotPassword(email: string, token: string) {
-    const link = `${process.env.FRONTEND_URL}/api/auth/reset-password?token=${token}`;
-
-    const html = `
-      <h2>Password Reset</h2>
-      <p>Click below to reset password:</p>
-      <a href="${link}">Reset Password</a>
-    `;
-
-    await this.sendEmail(email, 'Reset your password', html);
+    return this.sendEmail(email, 'Reset your password', `<a href="${process.env.FRONTEND_URL}/api/auth/reset-password?token=${token}">Reset password</a>`);
   }
-
-  // 4️⃣ Password reset confirmation
-  async sendResetSuccess(email: string) {
-    const html = `
-      <h2>Password Updated</h2>
-      <p>Your password has been successfully reset.</p>
-    `;
-
-    await this.sendEmail(email, 'Password changed', html);
-  }
+  async sendResetSuccess(email: string) { return this.sendEmail(email, 'Password changed', 'Your password has been updated.'); }
 }

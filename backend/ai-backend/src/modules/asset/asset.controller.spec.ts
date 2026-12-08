@@ -1,18 +1,10 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { AssetController } from './asset.controller';
-
+import { AssetService } from './asset.service';
 describe('AssetController', () => {
-  let controller: AssetController;
-
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      controllers: [AssetController],
-    }).compile();
-
-    controller = module.get<AssetController>(AssetController);
-  });
-
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
+  it('passes operation parameters to the service', async () => {
+    const api = { deleteAsset: jest.fn().mockResolvedValue({ ok: true }) };
+    const controller = new AssetController(api as unknown as AssetService);
+    await controller.deleteAsset({ userId: 'owner' }, 'asset');
+    expect(api.deleteAsset).toHaveBeenCalledWith('owner', 'asset');
   });
 });

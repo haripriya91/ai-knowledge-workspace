@@ -1,0 +1,172 @@
+:host {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+.app-header {
+  min-height: 64px;
+  padding: 8px clamp(16px, 3vw, 40px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  font-size: clamp(16px, 1.7vw, 23px);
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+.brand-break {
+  display: none;
+}
+.brand-mark {
+  display: grid;
+  grid-template-columns: repeat(2, 12px);
+  gap: 2px;
+  flex-shrink: 0;
+}
+.brand-mark i {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+}
+.brand-mark i:nth-child(1) {
+  background: #4f46e5;
+}
+.brand-mark i:nth-child(2) {
+  background: #d94684;
+}
+.brand-mark i:nth-child(3) {
+  background: #08916e;
+}
+.brand-mark i:nth-child(4) {
+  background: #df8500;
+}
+nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+nav > a:not(.button) {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.profile {
+  position: relative;
+}
+.profile-trigger {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  min-height: 44px;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--accent);
+  font-weight: 700;
+}
+.profile-panel {
+  position: absolute;
+  right: 0;
+  top: 52px;
+  width: min(280px, 85vw);
+  padding: 20px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 12px 40px #1814331c;
+}
+.profile-email {
+  overflow-wrap: anywhere;
+  margin: 6px 0 16px;
+}
+.profile-panel a,
+.profile-panel button {
+  display: block;
+  text-align: left;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  border-radius: 8px;
+  min-height: 44px;
+}
+.profile-panel a:hover,
+.profile-panel button:hover {
+  background: var(--tint);
+}
+@media (max-width: 600px) {
+  .brand-break {
+    display: block;
+  }
+  .profile-name,
+  .optional-link {
+    display: none;
+  }
+  .app-header {
+    gap: 10px;
+    padding: 8px 16px;
+  }
+  .app-header nav {
+    gap: 8px;
+  }
+  .app-header nav > a {
+    font-size: 0.85rem;
+  }
+}
+
+.app-header {
+  transition:
+    background 0.18s,
+    color 0.18s;
+}
+.app-header.over-hero {
+  background: transparent;
+  border-bottom-color: transparent;
+}
+.over-hero .brand,
+.over-hero nav > a:not(.button) {
+  color: white;
+  text-shadow: 0 1px 8px #0008;
+}
+.over-hero .brand-mark i {
+  box-shadow: 0 0 0 1px #ffffff30;
+}
+.signin-link {
+  padding: 10px 0;
+}
+.app-header .primary {
+  border-radius: 6px;
+}
+@media (max-width: 600px) {
+  .brand {
+    font-size: 16px;
+  }
+  .guest-nav {
+    gap: 12px;
+  }
+  .signup-link {
+    padding: 9px 12px;
+  }
+  .guest-nav .signin-link {
+    font-size: 0.9rem;
+  }
+}

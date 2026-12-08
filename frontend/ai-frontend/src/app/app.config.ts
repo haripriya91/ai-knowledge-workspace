@@ -1,12 +1,36 @@
-import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
+import {
+  ApplicationConfig,
+  provideAppInitializer,
+  inject,
+  provideZoneChangeDetection,
+} from '@angular/core';
+import { ViewportScroller } from '@angular/common';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import { routes } from './app.routes';
 import { provideMarkdown } from 'ngx-markdown';
 
 export const appConfig: ApplicationConfig = {
-  providers: [provideZoneChangeDetection({ eventCoalescing: true }), provideRouter(routes), provideHttpClient(
-    withInterceptors([authInterceptor])
-  ),provideMarkdown()]
+  providers: [
+    provideAppInitializer(() =>
+      inject(ViewportScroller).setOffset(() => [
+        0,
+        Math.ceil(
+          document.querySelector('.app-header')?.getBoundingClientRect()
+            .height ?? 64,
+        ),
+      ]),
+    ),
+    provideZoneChangeDetection({ eventCoalescing: true }),
+    provideRouter(
+      routes,
+      withInMemoryScrolling({
+        anchorScrolling: 'enabled',
+        scrollPositionRestoration: 'enabled',
+      }),
+    ),
+    provideHttpClient(withInterceptors([authInterceptor])),
+    provideMarkdown(),
+  ],
 };

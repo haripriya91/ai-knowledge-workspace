@@ -22,7 +22,16 @@ export interface QuizItem {
   explanation: string;
 }
 
+export interface AiMetadata {
+  source: 'cache' | 'generated' | 'shared';
+  model: string;
+  savedAt?: string;
+  inputTokens?: number;
+  outputTokens?: number;
+}
+
 export interface AiResult {
+  meta?: AiMetadata;
   type: string;
   data: string | FlashCard[] | QuizItem[];
   question?: string;

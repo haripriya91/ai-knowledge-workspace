@@ -1,0 +1,71 @@
+:host {
+  display: block;
+}
+.auth-shell {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background:
+    linear-gradient(#18120e66, #18120e66),
+    url("/assets/learning/study-desk.png") center/cover fixed;
+  padding: 24px;
+  color: white;
+}
+.auth-header {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  max-width: 1280px;
+}
+.auth-header a {
+  color: white;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.auth-brand {
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+  background: white;
+  color: var(--ink);
+  border-radius: 12px;
+  padding: 30px;
+  margin: 28px 0;
+  box-shadow: 0 16px 70px #0003;
+}
+.auth-shell footer {
+  margin-top: auto;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 0.875rem;
+}
+.auth-shell footer a {
+  color: white;
+  text-decoration: underline;
+}
+@media (max-width: 540px) {
+  .auth-shell {
+    padding: 16px;
+    background-attachment: scroll;
+  }
+  .auth-card {
+    padding: 24px;
+    margin: 20px 0;
+  }
+  .auth-header {
+    font-size: 0.9rem;
+  }
+  .auth-brand {
+    font-size: 1rem;
+    max-width: 170px;
+  }
+}

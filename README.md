@@ -1,215 +1,164 @@
-# 🧠 AI Knowledge Workspace
+# AI Knowledge Workspace
 
-> An AI-powered personal knowledge management platform — store, organise, and interact with your learning materials using AI.
+An Angular and NestJS application that turns uploaded PDFs into summaries, conversational Q&A, flashcards and quizzes. PostgreSQL stores workspaces and reusable study results; private S3 storage holds original documents; Claude generates answers from the selected source.
 
-![Status](https://img.shields.io/badge/Status-In%20Development-yellow?style=for-the-badge)
-![Angular](https://img.shields.io/badge/Angular-DD0031?style=for-the-badge&logo=angular&logoColor=white)
-![NestJS](https://img.shields.io/badge/NestJS-E0234E?style=for-the-badge&logo=nestjs&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
-![AWS](https://img.shields.io/badge/AWS_S3-232F3E?style=for-the-badge&logo=amazon-aws&logoColor=white)
-![Claude](https://img.shields.io/badge/Claude_Haiku-D97757?style=for-the-badge&logo=anthropic&logoColor=white)
+**TypeScript · Angular 19 · NestJS 11 · PostgreSQL · Prisma · AWS S3 · Anthropic Claude · Docker · GitHub Actions**
 
----
+![AI Knowledge Workspace landing page](screenshots/landing.webp)
 
-## 📌 Overview
+## Features
 
-**AI Knowledge Workspace** is a full-stack, production-style platform where users can:
+**Private workspaces:**
+![Landing page](screenshots/landing.webp)
 
-- 📂 Create and manage personal **knowledge workspaces**
-- 📄 Upload files (PDFs, images, links, notes) — stored securely in **AWS S3**
-- 🤖 Use **AI tools** inside each workspace: summaries, Q&A, flashcards, and quizzes powered by **Claude Haiku**
-- 🌍 Browse **public workspaces** without logging in
-- 🔐 Access **private workspaces** securely via JWT authentication
-- 📋 **Project managed with GitHub Projects** — [View AI Workspace Board →](https://github.com/users/haripriya91/projects/2)
+- **Private workspaces:** create, rename and delete workspaces, with grid and list views for organising reading material.
+- **PDF sources:** upload text-based PDFs, select between documents, open authorised temporary download links, replace files and remove sources.
+- **Streaming summaries and chat:** read responses as they arrive, stop generation, and ask follow-up questions about the selected PDF.
+- **Reusable study results:** summaries, flashcards and quizzes are saved in PostgreSQL. Reopening a valid saved result avoids another model-generation call.
+- **Flashcards and quizzes:** flip cards to reveal answers; complete a ten-question quiz with hints, explanations and a final score.
+- **Public discovery:** browse 18 curated source listings across six categories, with filters, six-item pagination, original links and attribution.
+- **Responsive study interface:** collapsible navigation, mobile source switching, an internally scrolling conversation and a composer that stays visible.
+- **Access control:** JWT authentication, server-side workspace permissions, read-only public metadata responses and cross-account regression tests.
 
----
+The current AI workflow supports uploaded PDFs. Public catalogue links are discovery listings; article extraction, public AI summaries and copying public workspaces into private accounts are upcoming features. Notes, DOCX/text ingestion, YouTube transcripts, collections and persistent chat history are also on the roadmap.
 
-## 📸 Screenshots
+## Product screens
 
-> 🚧 Actively in development — core screens below
+### PDF study workspace
 
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="./screenshots/Application-overview.png" alt="Application Overview" width="100%"/>
-      <br/><sub><b>🌍 Public Overview</b></sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="./screenshots/Workspace-Dashbord.png" alt="Workspace Dashboard" width="100%"/>
-      <br/><sub><b>📊 Workspace Dashboard</b></sub>
-    </td>
-  </tr>
-</table>
+Switch sources, review a saved summary and ask questions from the same workspace.
 
-> 💡 **Live demo coming soon** — AI features (Q&A, summaries, flashcards) in Phase 2
+![Workspace with PDF sources, saved summary and visible chat composer](screenshots/workspace-summary.webp)
 
----
+| How it works | Public source catalogue |
+| --- | --- |
+| ![Introduction to source-based chat, flashcards and quizzes](screenshots/how-it-works.webp) | ![Category filters and public source cards with attribution](screenshots/public-catalogue.webp) |
 
-## 🔄 How It Works
+## AI workflow
 
-1️⃣ **Create a Workspace** — organise your learning by topic or project
+1. A user uploads a PDF to an authorised private workspace.
+2. The backend validates the file, extracts readable text and stores the original in S3.
+3. An AI request checks workspace permission before reading the source, returning a saved result or contacting Claude.
+4. Summary and chat responses stream to the frontend using server-sent events over HTTP. Flashcards and quizzes return validated structured data.
+5. Completed study results are stored with a key derived from source text, action, model and prompt version. Replacing the document invalidates its saved results.
 
-2️⃣ **Upload Your Materials** — PDFs, notes, links, images → stored securely in AWS S3
+Concurrent requests for the same study result share a generation within one backend process. Cancelled, incomplete and invalid structured outputs are not saved as completed results.
 
-3️⃣ **Backend Processes Content** — NestJS indexes and structures your data in PostgreSQL
+Chat uses bounded recent conversation context within the current page session. The implementation sends selected-document text directly to the model; it does not use a vector database or claim a retrieval-augmented generation pipeline.
 
-4️⃣ **AI Analyses Your Workspace** — Claude Haiku reads your content with workspace-aware context
-
-5️⃣ **Get AI Insights** — summaries, Q&A, flashcards and quizzes on demand
+## Architecture
 
 ```mermaid
-flowchart LR
-    A[👤 User] -->|Upload files| B[☁️ AWS S3]
-    A -->|Login / Signup| C[🔐 JWT Auth]
-    B --> D[⚙️ NestJS Backend]
-    C --> D
-    D -->|Store metadata| E[(🗄️ PostgreSQL)]
-    D -->|AI request| F[🤖 Claude Haiku\nAnthropic API]
-    F -->|Summaries · Q&A\nFlashcards · Quizzes| G[💡 Workspace]
-    G --> A
+flowchart TD
+  UI["Angular frontend"] -->|"JWT-authenticated HTTP requests"| API["NestJS API"]
+  API -->|"Membership, source text and study cache"| DB[("PostgreSQL / Prisma")]
+  API -->|"Original PDFs and temporary download links"| S3["Private AWS S3 storage"]
+  API -->|"Authorised document context"| AI["Anthropic Claude"]
+  AI -->|"Generated text and structured study sets"| API
+  API -->|"Streaming responses and JSON"| UI
 ```
 
----
+| Layer | Implementation |
+| --- | --- |
+| Frontend | Angular standalone components, TypeScript, signals, RxJS, responsive CSS and Markdown rendering |
+| API | NestJS modules, DTO validation, Passport/JWT and explicit workspace permission checks |
+| Database | PostgreSQL with Prisma schema and checked-in migrations |
+| Documents | PDF.js text extraction and private S3 object storage |
+| AI | Anthropic TypeScript SDK, action-specific prompts, streaming, structured-output validation and versioned result caching |
+| Delivery | Local Docker Compose configuration and GitHub Actions for builds, tests, migrations and container builds |
 
-## 🏗️ Architecture
+## Run locally
 
-```
-┌─────────────────────────────────────────────┐
-│              Frontend (Angular)              │
-│     TypeScript · Tailwind CSS · JWT Auth     │
-└─────────────────┬───────────────────────────┘
-                  │ HTTP / REST API
-┌─────────────────▼───────────────────────────┐
-│             Backend (NestJS API)             │
-│  ┌──────────┐ ┌──────────┐ ┌─────────────┐  │
-│  │   Auth   │ │Workspace │ │  AI Module  │  │
-│  │  Module  │ │  Module  │ │  (Phase 2)  │  │
-│  └──────────┘ └──────────┘ └─────────────┘  │
-│  ┌──────────┐ ┌──────────┐                  │
-│  │   User   │ │   File   │                  │
-│  │  Module  │ │  Module  │                  │
-│  └──────────┘ └──────────┘                  │
-│              Prisma ORM                      │
-└────────┬──────────────┬───────────────────┬─┘
-         │              │                   │
-┌────────▼───┐  ┌───────▼──────┐  ┌────────▼──────┐
-│ PostgreSQL │  │   MongoDB    │  │    AWS S3     │
-│  (Docker)  │  │  (AI logs)   │  │ (File Store)  │
-└────────────┘  └──────────────┘  └───────────────┘
-                                          │
-                              ┌───────────▼──────────┐
-                              │    Anthropic API      │
-                              │  Claude Haiku Model  │
-                              │ (claude-haiku-4-5)   │
-                              └──────────────────────┘
-```
-
----
-
-## ⚙️ Tech Stack
-
-### Frontend
-| Technology | Purpose |
-|---|---|
-| Angular + TypeScript | SPA framework, component architecture |
-| Tailwind CSS | Utility-first responsive styling |
-| JWT + Angular Guards | Route protection & auth token management |
-| Angular Interceptors | Automatic auth headers on API calls |
-
-### Backend
-| Technology | Purpose |
-|---|---|
-| NestJS | Modular, scalable Node.js framework |
-| Prisma ORM | Type-safe database access layer |
-| JWT (Access Tokens) | Stateless authentication |
-| Class-validator | DTO validation & error handling |
-
-### Data & Storage
-| Technology | Purpose |
-|---|---|
-| PostgreSQL (Docker) | Primary relational database |
-| MongoDB | AI logs & unstructured content |
-| AWS S3 | Secure file storage (PDFs, images) |
-| AWS IAM | Permission & access management |
-
-### DevOps & Infrastructure
-| Technology | Purpose |
-|---|---|
-| Docker + Docker Compose | Containerised local development |
-| GitHub Actions | CI/CD pipeline automation |
-| AWS | Cloud infrastructure & deployment |
-
-### AI Layer *(Phase 2)*
-| Technology | Purpose |
-|---|---|
-| Anthropic API | AI provider — Claude Haiku model |
-| Claude Haiku (`claude-haiku-4-5`) | Fast, cost-efficient LLM for content generation |
-| Prompt templates | Structured, consistent AI interactions |
-| Workspace context | Personalised AI responses per user |
-
----
-
-## 🔐 Access Control
-
-```
-┌──────────────────────┬──────────────┬──────────────────────┐
-│ Feature              │ Logged Out   │ Logged In            │
-├──────────────────────┼──────────────┼──────────────────────┤
-│ Browse public spaces │     ✅       │         ✅           │
-│ Create workspace     │     ❌       │         ✅           │
-│ View private space   │     ❌       │  ✅ (owner/member)   │
-│ Upload files         │     ❌       │         ✅           │
-│ Use AI tools         │     ❌       │         ✅           │
-└──────────────────────┴──────────────┴──────────────────────┘
-```
-
----
-
-## 🚀 Quick Start
+Prerequisites: Node.js matching [`.nvmrc`](.nvmrc), npm, PostgreSQL, a private S3 bucket with appropriate AWS credentials, and a Claude API key for new generations.
 
 ```bash
-# Clone and start
 git clone https://github.com/haripriya91/ai-knowledge-workspace.git
-docker-compose up -d
-
-# Backend
-cd backend && npm install && npm run start:dev
-
-# Frontend
-cd frontend && npm install && ng serve
+cd ai-knowledge-workspace
+nvm use
+cp backend/ai-backend/.env.example backend/ai-backend/.env
 ```
 
-> ⚙️ **Environment variables:** Set `ANTHROPIC_API_KEY` in your `.env` file to enable AI features.
+Configure the backend environment:
 
----
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `JWT_SECRET` | Random signing secret of at least 32 characters; generate with `openssl rand -hex 32` |
+| `CLAUDE_API_KEY` | Anthropic API key for generating new study results |
+| `CLAUDE_MODEL` | Model identifier; defaults to `claude-haiku-4-5` |
+| `AWS_REGION`, `AWS_S3_BUCKET` | Private document bucket configuration |
+| AWS profile or local AWS credentials | Access to the configured document bucket |
+| `MAIL_ENABLED` | Defaults to `false` for local development |
 
-## 📋 Project Management
+Start PostgreSQL using your local setup. Preserve an existing database and its volume; do not reset it as part of application startup.
 
-This project is managed using **GitHub Projects** with a structured Agile board:
+```bash
+cd backend/ai-backend
+npm ci
+npx prisma generate
+npx prisma migrate deploy
+npm run start:dev
+```
 
-- 🗂️ Epics broken into user stories and tasks
-- 📌 Backlog, In Progress, In Review, Done columns
-- 🔗 Issues linked directly to code commits and PRs
+From the repository root in a second terminal:
 
-[![GitHub Project Board](https://img.shields.io/badge/GitHub_Projects-View_Board-2088FF?style=for-the-badge&logo=github&logoColor=white)](https://github.com/users/haripriya91/projects/2/views/1)
+```bash
+cd frontend/ai-frontend
+npm ci
+npm start
+```
 
----
+Open **http://localhost:4200**. The Angular development server proxies `/api` requests to NestJS on port 3000.
 
-## 👩‍💻 Author
+Email registration and password recovery are paused in the default local configuration. Use an existing active account, or follow [local setup](docs/LOCAL_SETUP.md) to create a development account. Container setup is documented there as well.
 
-**Haripriya Pushpamangalam Kesavan**
-Fullstack Developer · Munich, Germany 🇩🇪
+## Tests and verification
 
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-0077B5?style=flat&logo=linkedin&logoColor=white)](https://linkedin.com/in/haripriya-pk)
-[![GitHub](https://img.shields.io/badge/GitHub-100000?style=flat&logo=github&logoColor=white)](https://github.com/haripriya91)
+```bash
+# Backend unit tests and build
+cd backend/ai-backend
+npm run test:ci
+npm run build
 
----
+# Database-backed HTTP tests: use an isolated test database
+npm run test:e2e -- --runInBand
 
-## 📄 License
+# Frontend tests and production build
+cd ../../frontend/ai-frontend
+npm test -- --watch=false --browsers=ChromeHeadless
+npm run build
+```
 
-This project is for portfolio and learning purposes.
+HTTP regression tests exercise real PostgreSQL, JWT login, workspace ownership, source permissions and public field allowlists. They cover cached-result access as well as generation requests, and verify that denied requests do not reach storage or the AI provider. External storage and provider boundaries are simulated in automated tests.
 
----
+Frontend tests cover authentication state, catalogue filtering/pagination, study interactions and viewport behaviour. CI also applies migrations to a fresh PostgreSQL service before running database-backed checks.
 
-> *Built with ❤️ to demonstrate real-world fullstack + cloud + AI engineering skills*
+For the local end-to-end checklist, see [manual acceptance checks](docs/MANUAL_ACCEPTANCE.md).
+
+## Scope and next steps
+
+PDF uploads are limited to 5 MB, 100 pages and 120,000 extracted characters. Scanned documents without readable text need OCR, which is not currently included. AI answers can be incorrect and should be checked against the source.
+
+Next increments:
+
+- DOCX, TXT, pasted text and safe public-URL extraction.
+- Private per-source notes and persistent conversation history.
+- Saved public summary previews and independent private workspace copies.
+- Collections, source citations and grounded-answer evaluation.
+- Chunking and retrieval when larger documents and multi-source questions require them.
+
+The application currently runs locally; a hosted deployment is not included in this repository's current delivery.
+
+## Privacy and asset attribution
+
+The application includes privacy and credits pages. Third-party photo and font attribution is recorded in [`THIRD_PARTY_ASSETS.json`](frontend/ai-frontend/src/assets/THIRD_PARTY_ASSETS.json), [photo attribution](frontend/ai-frontend/src/assets/photos/ATTRIBUTION.md) and the bundled font licence. The landing artwork and study illustrations are AI-generated; product screenshots show the running interface.
+
+Uploaded PDFs and AI processing may contain personal or copyrighted information. Use material you are authorised to process. Public source listings link to the original publishers and preserve their attribution; they do not imply that arbitrary web content can be republished.
+
+## Author
+
+**Haripriya Pushpamangalam Kesavan** — Full-Stack Developer, Applied AI · Munich, Germany
+
+[GitHub](https://github.com/haripriya91) · [LinkedIn](https://linkedin.com/in/haripriya-pk) · [Project board](https://github.com/users/haripriya91/projects/2)
+
+> Application code is currently unlicensed. Third-party assets retain their respective licences.

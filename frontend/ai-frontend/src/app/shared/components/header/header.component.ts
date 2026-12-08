@@ -1,68 +1,58 @@
-import { Component ,inject,OnInit} from '@angular/core';
-import { RouterModule } from '@angular/router';
-import { Router } from '@angular/router';
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  ViewChild,
+  inject,
+} from '@angular/core';
+import { RouterLink, Router } from '@angular/router';
 import { AuthService } from '../../../features/auth/auth.service';
-
-interface Menu {
-  label: string;
-  route?: string;
-  sectionId?: string;
-}
-
 @Component({
   selector: 'app-header',
-  imports: [RouterModule],
+  imports: [RouterLink],
   templateUrl: './header.component.html',
-  styleUrl: './header.component.css'
+  styleUrl: './header.component.css',
 })
 export class HeaderComponent {
-  menus: Menu[] = [];
-  isMobileMenuOpen = false;
+  scrollY = window.scrollY;
+  viewportHeight = window.innerHeight;
+  get overHero() {
+    return (
+      this.router.url.split(/[?#]/)[0] === '/' &&
+      this.scrollY < this.viewportHeight - 80
+    );
+  }
+  @HostListener('window:scroll') updateScroll() {
+    this.scrollY = window.scrollY;
+  }
+  @HostListener('window:resize') updateViewport() {
+    this.viewportHeight = window.innerHeight;
+    this.scrollY = window.scrollY;
+  }
+
+  auth = inject(AuthService);
+  private router = inject(Router);
   profileOpen = false;
-  private auth = inject(AuthService);
-
-  isLoggedIn = this.auth.isLoggedIn;
-  user = this.auth.user;
-  nonLoggedInMenus = [
-    { label: 'Overview', sectionId: 'hero' },
-    { label: 'How it Works', sectionId: 'how-it-works' },
-    { label: 'Public Workspaces', sectionId: 'public-workspaces' },
-    { label: 'Login', route: '/auth/login' },
-    { label: 'Signup', route: '/auth/signup' },
-  ];
-
-  loggedInMenus = [
-    { label: 'Dashboard', route: '/dashboard' },
-  ];
-  constructor(private router: Router) {}
-
-  ngOnInit() {
-    this.menus = this.isLoggedIn() ? this.loggedInMenus : this.nonLoggedInMenus;
+  @ViewChild('profile') profile?: ElementRef<HTMLElement>;
+  @ViewChild('trigger') trigger?: ElementRef<HTMLButtonElement>;
+  @HostListener('document:click', ['$event']) outside(event: MouseEvent) {
+    if (!this.profile?.nativeElement.contains(event.target as Node))
+      this.profileOpen = false;
   }
-
-  scrollToSection(sectionId: string) {
-    const el = document.getElementById(sectionId);
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
-  }
-
-  navigate(route: string) {
-    this.router.navigate([route]);
-  }
-  onMenuClick(menu: Menu) {
-    if (menu.route) {
-      this.navigate(menu.route);
-    } else if (menu.sectionId) {
-      this.scrollToSection(menu.sectionId);
+  @HostListener('document:keydown.escape') close() {
+    if (this.profileOpen) {
+      this.profileOpen = false;
+      this.trigger?.nativeElement.focus();
     }
-  }
-  goHome() {
-    this.auth.isLoggedIn()
-      ? this.router.navigate(['/dashboard'])
-      : this.router.navigate(['/']);
   }
   logout() {
     this.auth.logout();
     this.profileOpen = false;
-    this.router.navigate(['/']);
+    void this.router.navigate(['/']);
+  }
+  retry() {
+    this.auth.restore(true).subscribe((state) => {
+      if (state === 'authenticated') void this.router.navigate(['/dashboard']);
+    });
   }
 }

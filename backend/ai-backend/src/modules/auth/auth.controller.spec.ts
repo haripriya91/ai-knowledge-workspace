@@ -1,18 +1,10 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { AuthController } from './auth.controller';
-
+import { AuthService } from './auth.service';
 describe('AuthController', () => {
-  let controller: AuthController;
-
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      controllers: [AuthController],
-    }).compile();
-
-    controller = module.get<AuthController>(AuthController);
-  });
-
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
+  it('passes operation parameters to the service', async () => {
+    const api = { login: jest.fn().mockResolvedValue({ ok: true }) };
+    const controller = new AuthController(api as unknown as AuthService);
+    await controller.login({ email: 'dev@example.com', password: 'a-password' });
+    expect(api.login).toHaveBeenCalledWith('dev@example.com', 'a-password');
   });
 });

@@ -1,65 +1,57 @@
-import { Component, Output, EventEmitter } from '@angular/core';
-
+import {
+  AfterViewInit,
+  Component,
+  ElementRef,
+  EventEmitter,
+  Input,
+  Output,
+  ViewChild,
+} from '@angular/core';
 @Component({
   selector: 'app-upload-source',
   standalone: true,
   templateUrl: './upload-source.component.html',
-  styleUrl: './upload-source.component.css'
+  styleUrl: './upload-source.component.css',
 })
-export class UploadSourceComponent {
-
-  @Output() upload = new EventEmitter<{
-    file?: File;
-    url?: string;
-    name?: string;
-  }>();
-
+export class UploadSourceComponent implements AfterViewInit {
+  @ViewChild('dialog') dialog!: ElementRef<HTMLDialogElement>;
+  ngAfterViewInit() {
+    this.dialog.nativeElement.showModal();
+  }
+  cancel(event: Event) {
+    event.preventDefault();
+    if (!this.busy) this.close.emit();
+  }
+  @Input() busy = false;
+  @Input() serverError = '';
+  @Output() close = new EventEmitter<void>();
+  @Output() upload = new EventEmitter<{ file: File; name?: string }>();
   file: File | null = null;
-  url = '';
   name = '';
   error = '';
-
-  onNameChange(event: Event) {
-    const input = event.target as HTMLInputElement;
-    this.name = input.value;
-  }
-
-  onUrlChange(event: Event) {
-    const input = event.target as HTMLInputElement;
-    this.url = input.value;
-  }
-
   onFileChange(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-
-    if (!file) return;
-
-    const allowedTypes = [
-      'application/pdf',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-    ];
-
-    if (!allowedTypes.includes(file.type)) {
-      this.error = 'Only PDF and DOCX files are allowed';
-      this.file = null;
-      return;
-    }
-
-    this.file = file;
+    const file = (event.target as HTMLInputElement).files?.[0];
     this.error = '';
-  }
-
-  submit() {
-    if (!this.file && !this.url) {
-      this.error = 'Provide file or URL';
+    this.file = null;
+    if (!file) return;
+    if (
+      !file.name.toLowerCase().endsWith('.pdf') ||
+      file.size > 5 * 1024 * 1024
+    ) {
+      this.error = 'Choose a PDF up to 5 MB.';
       return;
     }
-
+    this.file = file;
+  }
+  submit() {
+    if (this.busy) return;
+    if (!this.file) {
+      this.error = 'Choose a PDF first.';
+      return;
+    }
     this.upload.emit({
-      file: this.file || undefined,
-      url: this.url || undefined,
-      name: this.name || undefined
+      file: this.file,
+      name: this.name.trim() || this.file.name,
     });
   }
 }

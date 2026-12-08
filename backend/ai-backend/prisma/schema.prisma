@@ -87,6 +87,9 @@ model Asset {
   workspaceId String
   isPublic    Boolean  @default(false) 
   extractedText  String? @db.Text
+  summaryCacheKey String?
+  flashcardCacheKey String?
+  quizCacheKey String?
   summaryCache String? @db.Text
   summaryCachedAt DateTime?
   flashcardCache   Json?

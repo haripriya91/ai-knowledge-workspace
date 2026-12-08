@@ -23,6 +23,9 @@ export class AuthService {
   // SIGNUP
   // =========================
   async signup(email: string, password: string, name?: string) {
+    if (process.env.MAIL_ENABLED !== 'true') {
+      throw new BadRequestException('Registration is paused during local development. Use an existing local account.');
+    }
     const existingUser = await this.prisma.user.findUnique({
       where: { email },
     });

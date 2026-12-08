@@ -1,346 +1,466 @@
-import { Component, effect, inject, signal } from '@angular/core';
-import { WorkspaceHeaderComponent } from '../../features/workspace/components/workspace-header/workspace-header.component';
-import { WorkspaceSourcesComponent } from '../../features/workspace/components/workspace-sources/workspace-sources.component';
-import { WorkspaceAiFeaturesComponent } from '../../features/workspace/components/workspace-ai-features/workspace-ai-features.component';
-import { WorkspaceService } from '../../features/workspace/workspace.service';
-import { ActivatedRoute, Router } from '@angular/router';
-import { Asset } from '../../shared/models/asset.model';
-import { WorkspaceStore } from '../../features/workspace/workspace.store';
-import { AiService } from '../../features/ai/ai.service';
-import { MarkdownComponent } from 'ngx-markdown';
 import {
-  AiAction, AiResult, ChatMessage, FlashCard, QuizItem
+  Component,
+  DestroyRef,
+  ElementRef,
+  ViewChild,
+  effect,
+  inject,
+  signal,
+  computed,
+  OnDestroy,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { distinctUntilChanged, map, switchMap, Subscription } from 'rxjs';
+import { MarkdownComponent } from 'ngx-markdown';
+import { WorkspaceSourcesComponent } from '../../features/workspace/components/workspace-sources/workspace-sources.component';
+import { WorkspaceService } from '../../features/workspace/workspace.service';
+import { WorkspaceStore } from '../../features/workspace/workspace.store';
+import { AuthService } from '../../features/auth/auth.service';
+import { AiService } from '../../features/ai/ai.service';
+import {
+  AiAction,
+  AiMetadata,
+  ChatMessage,
+  FlashCard,
+  QuizItem,
 } from '../../shared/models/ai-feature.model';
-import { ChatUIMessage } from '../../shared/models/chat.model';
-
-type TabType = 'sources' | 'chat' | 'ai';
-type AiScreen =
-  | 'tools'
-  | 'summary'
-  | 'quiz'
-  | 'flashcards';
-
+type StudyScreen = 'chat' | 'flashcards' | 'quiz';
 @Component({
   selector: 'app-workspace-details',
-  imports: [ WorkspaceSourcesComponent,WorkspaceAiFeaturesComponent,MarkdownComponent],
+  imports: [WorkspaceSourcesComponent, MarkdownComponent, RouterLink],
   templateUrl: './workspace-details.component.html',
-  styleUrl: './workspace-details.component.css'
+  styleUrl: './workspace-details.component.css',
 })
-export class WorkspaceDetailsComponent {
-  private workspaceService = inject(WorkspaceService);
-  router = inject(Router);
-  route = inject(ActivatedRoute);
-  workspace: any;
-   workspaceId!: string;
-   workspaceName = '';
-   loading = false;
-   error = '';
-   result: any = null;   
-   private lastProcessedAssetId: string | null = null;
-   activeTab = signal<TabType>('chat');
-   chatMessages = signal<ChatUIMessage[]>([]);
-   chatInput = signal<string>('');
-
-   streaming = signal(false);
-   streamingMessage = signal('');
-   aiScreen = signal<AiScreen>('tools');
-
-  quizItems = signal<QuizItem[]>([]);
-  flashCards = signal<FlashCard[]>([]);
+export class WorkspaceDetailsComponent implements OnDestroy {
+  private destroyRef = inject(DestroyRef);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private workspaceApi = inject(WorkspaceService);
+  private ai = inject(AiService);
+  public auth = inject(AuthService);
+  public store = inject(WorkspaceStore);
+  @ViewChild('workspaceActions') actionMenu?: ElementRef<HTMLDetailsElement>;
+  @ViewChild('renameDialog') renameDialog?: ElementRef<HTMLDialogElement>;
+  @ViewChild('sourcesToggle') sourcesToggle?: ElementRef<HTMLButtonElement>;
+  @ViewChild('studyContent') studyContent?: ElementRef<HTMLElement>;
+  @ViewChild('quizScore') quizScore?: ElementRef<HTMLElement>;
+  workspace: any = null;
+  workspaceId = '';
+  workspaceName = '';
+  loading = false;
+  managing = false;
+  error = signal('');
+  toolErrors = signal<Partial<Record<StudyScreen, string>>>({});
+  statusMessage = signal('');
+  screen = signal<StudyScreen>('chat');
+  tabs: { id: StudyScreen; label: string }[] = [
+    { id: 'chat', label: 'Chat & summary' },
+    { id: 'flashcards', label: 'Flashcards' },
+    { id: 'quiz', label: 'Quiz' },
+  ];
+  chatMessages = signal<ChatMessage[]>([]);
+  chatInput = signal('');
+  streaming = signal(false);
+  generating = signal(false);
+  pendingAction = signal<AiAction | null>(null);
+  busy = computed(
+    () => this.streaming() || this.generating() || this.store.loading(),
+  );
   summaryText = signal('');
-  constructor(
-    private store: WorkspaceStore,
-    private aiService: AiService
-  )  {
+  summaryReady = signal(false);
+  summaryVisible = signal(false);
+  summaryMeta = signal<AiMetadata | null>(null);
+  flashCards = signal<FlashCard[]>([]);
+  quizItems = signal<QuizItem[]>([]);
+  cardIndex = signal(0);
+  revealed = signal<Record<number, boolean>>({});
+  answers = signal<Record<number, string>>({});
+  hints = signal<Record<number, boolean>>({});
+  submitted = signal(false);
+  studyMeta = signal<Partial<Record<StudyScreen, AiMetadata>>>({});
+  sourcesCollapsed = signal(false);
+  mobileSources = signal(false);
+  score = computed(
+    () =>
+      this.quizItems().filter(
+        (item, index) => this.answers()[index] === item.answer,
+      ).length,
+  );
+  answered = computed(() => Object.keys(this.answers()).length);
+  canSubmitQuiz = computed(
+    () =>
+      this.quizItems().length > 0 &&
+      this.quizItems().every((_, index) => !!this.answers()[index]),
+  );
+  private controller?: AbortController;
+  private studyRequest?: Subscription;
+  private selectedKey = '';
+  options = ['A', 'B', 'C', 'D'] as const;
+  constructor() {
     effect(() => {
       const asset = this.store.selectedAsset();
-  
-      if (asset && asset._id !== this.lastProcessedAssetId) {
-        this.lastProcessedAssetId = asset._id;
-       // this.runInitialSummary(asset);
+      const key = asset
+        ? `${asset.workspaceId}:${asset.id}:${asset.filePath}`
+        : '';
+      if (key !== this.selectedKey) {
+        this.selectedKey = key;
+        this.resetStudy();
       }
     });
-  }
-  ngOnInit() {
-    this.workspaceId = this.route.snapshot.paramMap.get('id')!;
-    this.loadWorkspace();
-  }
-
-  loadWorkspace() {
-    this.loading = true;
-    this.workspaceService.getWorkspaceDetails(this.workspaceId).subscribe({
-      next: (data) => {
-        this.workspace = data;
-        this.loading = false;
-      },
-      error: (err) => {
-        this.error = 'Failed to load workspace';
-        this.loading = false;
-
-        if (err.status === 401) {
-          this.router.navigate(['/dashboard']);
-        }
-      }
-    });
-  }
-  
-  onNameChange(newName: string) {
-    if (this.workspaceId)
-      this.workspaceService.update(this.workspaceId, newName).subscribe();
-  }
-
-  deleteWorkspace() {
-    if (this.workspaceId) {
-      this.workspaceService.delete(this.workspaceId).subscribe(() => {
-        this.router.navigate(['/dashboard']);
+    this.route.paramMap
+      .pipe(
+        map((params) => params.get('id')!),
+        distinctUntilChanged(),
+        switchMap((id) => {
+          this.stop();
+          this.store.clear();
+          this.workspace = null;
+          this.workspaceId = id;
+          this.loading = true;
+          this.error.set('');
+          return this.workspaceApi.getWorkspaceDetails(id);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (data) => {
+          this.workspace = data;
+          this.workspaceName = data.name;
+          this.loading = false;
+        },
+        error: (err) => {
+          this.loading = false;
+          this.error.set(
+            err.error?.message ||
+              'Could not load workspace. Return to your workspaces and try again.',
+          );
+        },
       });
+  }
+  get canManageWorkspace() {
+    return this.workspace?.workspaceUsers?.some(
+      (member: any) =>
+        member.userId === this.auth.user()?.id && member.role === 'OWNER',
+    );
+  }
+  ngOnDestroy() {
+    this.stop();
+    this.store.clear();
+  }
+  stop() {
+    this.controller?.abort();
+    this.controller = undefined;
+    this.studyRequest?.unsubscribe();
+    this.streaming.set(false);
+    this.generating.set(false);
+    this.pendingAction.set(null);
+  }
+  stopResponse() {
+    this.stop();
+    this.statusMessage.set(
+      'Response stopped. Partial text has not been saved as a summary.',
+    );
+    if (!this.summaryReady()) this.summaryText.set('');
+  }
+  resetStudy() {
+    this.stop();
+    this.chatMessages.set([]);
+    this.chatInput.set('');
+    this.flashCards.set([]);
+    this.quizItems.set([]);
+    this.answers.set({});
+    this.hints.set({});
+    this.revealed.set({});
+    this.submitted.set(false);
+    this.cardIndex.set(0);
+    this.screen.set('chat');
+    this.error.set('');
+    this.toolErrors.set({});
+    this.summaryText.set('');
+    this.summaryReady.set(false);
+    this.summaryVisible.set(false);
+    this.summaryMeta.set(null);
+    this.studyMeta.set({});
+    this.statusMessage.set('');
+  }
+  clearChat() {
+    if (!this.busy()) {
+      this.chatMessages.set([]);
+      this.toolErrors.update((value) => ({ ...value, chat: '' }));
+      this.statusMessage.set(
+        'Chat cleared. Your saved summary is still available.',
+      );
     }
   }
-
-  get isMobile() {
-    return window.innerWidth < 768;
+  selectScreen(screen: StudyScreen) {
+    this.screen.set(screen);
   }
-
-  runInitialSummary(asset: Asset) {
-    this.loading = true;
-  
-    this.aiService
-      .processAsset('summary', this.workspaceId, asset)
+  tabKey(event: KeyboardEvent, index: number) {
+    let next = index;
+    if (event.key === 'ArrowRight') next = (index + 1) % this.tabs.length;
+    else if (event.key === 'ArrowLeft')
+      next = (index + this.tabs.length - 1) % this.tabs.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = this.tabs.length - 1;
+    else return;
+    event.preventDefault();
+    document.getElementById(`study-tab-${this.tabs[next].id}`)?.focus();
+  }
+  closeActions() {
+    if (this.actionMenu) {
+      this.actionMenu.nativeElement.open = false;
+      this.actionMenu.nativeElement.querySelector('summary')?.focus();
+    }
+  }
+  openRename() {
+    this.closeActions();
+    this.workspaceName = this.workspace.name;
+    this.renameDialog?.nativeElement.showModal();
+  }
+  rename() {
+    const name = this.workspaceName.trim();
+    if (!name || this.managing || this.busy()) return;
+    this.managing = true;
+    this.error.set('');
+    this.workspaceApi
+      .update(this.workspaceId, name)
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (res) => {
-          this.result = res;
-          this.loading = false;
+        next: () => {
+          this.workspace.name = name;
+          this.managing = false;
+          this.renameDialog?.nativeElement.close();
+          this.statusMessage.set('Workspace renamed.');
         },
-        error: () => {
-          this.error = 'Failed to load summary';
-          this.loading = false;
-        }
+        error: (err) => {
+          this.managing = false;
+          this.error.set(err.error?.message || 'Rename failed.');
+        },
       });
   }
-  setTab(tab: TabType) {
-    this.activeTab.set(tab);
-  }
-  setChatInput(value: string) {
-    this.chatInput.set(value);
-  }
-
-  /*sendMessage() {
-    const message = this.chatInput().trim();
-    const asset = this.store.selectedAsset();
-
-    if (!message || !asset) return;
-
-    // user message
-    this.chatMessages.update(list => [
-      ...list,
-      { role: 'user', text: message }
-    ]);
-
-    this.chatInput.set('');
-    this.loading = true;
-
-    this.aiService
-      .processAsset('chat', this.workspaceId, asset, message, this.chatMessages())
+  deleteWorkspace() {
+    this.closeActions();
+    if (
+      this.managing ||
+      this.busy() ||
+      !confirm(
+        'Delete this workspace and all its sources? This cannot be undone.',
+      )
+    )
+      return;
+    this.managing = true;
+    this.workspaceApi
+      .delete(this.workspaceId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (res) => {
-          this.chatMessages.update(list => [
-            ...list,
-            { role: 'assistant', text: res.data as string }
-          ]);
-          this.loading = false;
+        next: () => this.router.navigate(['/dashboard']),
+        error: (err) => {
+          this.managing = false;
+          this.error.set(
+            err.error?.message || 'Deletion failed. Please retry.',
+          );
         },
-        error: () => this.loading = false
       });
-  } */
-
+  }
+  collapseSources() {
+    this.sourcesCollapsed.set(true);
+    setTimeout(() => document.getElementById('expand-sources')?.focus(), 0);
+  }
+  expandSources() {
+    this.sourcesCollapsed.set(false);
+    setTimeout(() => document.getElementById('collapse-sources')?.focus(), 0);
+  }
+  closeSources() {
+    this.mobileSources.set(false);
+    if (window.matchMedia('(max-width:767px)').matches)
+      this.sourcesToggle?.nativeElement.focus();
+  }
   sendMessage() {
-
-    const message = this.chatInput().trim();
+    const question = this.chatInput().trim();
+    if (question && !this.busy() && this.auth.isLoggedIn()) {
+      this.chatInput.set('');
+      void this.runStream('chat', question);
+    }
+  }
+  private async runStream(action: 'summary' | 'chat', question?: string) {
     const asset = this.store.selectedAsset();
-    if (!message || !asset) return;
-    // USER MESSAGE
-    this.chatMessages.update(list => [
-      ...list,
-      {
-        role: 'user',
-        text: message,
-      },
-    ]);
-  
-    this.chatInput.set('');
-  
+    if (!asset || this.busy() || this.managing || !this.auth.isLoggedIn())
+      return;
+    if (action === 'summary' && this.summaryReady()) {
+      this.summaryVisible.set(true);
+      this.statusMessage.set(
+        'Showing the summary already loaded for this PDF.',
+      );
+      return;
+    }
+    const history = this.chatMessages()
+      .filter((item) => item.text.trim())
+      .slice(-12);
+    this.screen.set('chat');
+    this.toolErrors.update((value) => ({ ...value, chat: '' }));
     this.streaming.set(true);
-  
-    let aiText = '';
-  
-    // EMPTY AI MESSAGE
-    this.chatMessages.update(list => [
-      ...list,
-      {
-        role: 'assistant',
-        text: '',
-      },
-    ]);
-  
-    const eventSource =
-      this.aiService.streamChat(
-        asset.filePath!,
-        message,
-        // CHUNK
-        (chunk: string) => {
-          aiText += chunk;
-          this.chatMessages.update(list => {
-            const updated = [...list];
-            updated[updated.length - 1] = {
-              role: 'assistant',
-              text: aiText,
-            };
-            return updated;
-          });
+    this.pendingAction.set(action);
+    this.statusMessage.set(
+      action === 'summary'
+        ? 'Loading the PDF summary…'
+        : 'Generating an answer…',
+    );
+    let index = -1;
+    if (action === 'summary') {
+      this.summaryText.set('');
+      this.summaryVisible.set(true);
+      this.summaryMeta.set(null);
+    } else {
+      index = this.chatMessages().length + 1;
+      this.chatMessages.update((list) => [
+        ...list,
+        { role: 'user', text: question! },
+        { role: 'assistant', text: '' },
+      ]);
+    }
+    const controller = new AbortController();
+    this.controller = controller;
+    try {
+      await this.ai.stream(
+        action,
+        this.workspaceId,
+        asset.id,
+        question,
+        history,
+        controller.signal,
+        (chunk) => {
+          if (controller.signal.aborted) return;
+          if (action === 'summary')
+            this.summaryText.update((text) => text + chunk);
+          else
+            this.chatMessages.update((list) =>
+              list.map((item, i) =>
+                i === index ? { ...item, text: item.text + chunk } : item,
+              ),
+            );
         },
-        // COMPLETE
-        () => {
-          this.streaming.set(false);
-          eventSource.close();
-        },
-        // ERROR
-        () => {
-          this.streaming.set(false);
-          eventSource.close();
+        (meta) => {
+          if (!controller.signal.aborted && action === 'summary')
+            this.summaryMeta.set(meta);
         },
       );
+      if (controller.signal.aborted) return;
+      if (action === 'summary') this.summaryReady.set(true);
+      this.statusMessage.set(
+        action === 'summary'
+          ? this.summaryMeta()?.source === 'cache'
+            ? 'Saved summary loaded. No new AI generation was needed.'
+            : 'Summary ready and saved.'
+          : 'Answer ready.',
+      );
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        this.toolErrors.update((value) => ({
+          ...value,
+          chat: error instanceof Error ? error.message : 'AI request failed.',
+        }));
+        this.statusMessage.set('Request failed. Please retry.');
+        if (action === 'summary') {
+          this.summaryText.set('');
+          this.summaryVisible.set(false);
+        }
+      }
+    } finally {
+      if (this.controller === controller) {
+        this.streaming.set(false);
+        this.pendingAction.set(null);
+        this.controller = undefined;
+      }
+    }
   }
-
-
-      handleAiAction(action: AiAction) {
-
-      if(action === 'quiz') {
-
-          this.loadQuiz();
-
-          return;
-      }
-
-      if(action === 'flashcards') {
-
-          this.loadFlashcards();
-
-          return;
-      }
-
-      if(action === 'summary') {
-
-          this.loadSummaryStream();
-
-          return;
-      }
+  handleAiAction(action: AiAction) {
+    if (this.busy() || this.managing || !this.auth.isLoggedIn()) return;
+    if (action === 'summary') {
+      void this.runStream('summary');
+      return;
     }
-
-   loadSummaryStream() {
-
-  const asset = this.store.selectedAsset();
-
-  if (!asset) return;
-
-  this.streaming.set(true);
-
-  let aiText = '';
-
-  this.chatMessages.update(list => [
-    ...list,
-    {
-      role: 'user',
-      text: 'Summarize this document'
-    },
-    {
-      role: 'assistant',
-      text: ''
-    }
-  ]);
-
-  const eventSource =
-    this.aiService.streamSummary(
-
-      asset.filePath!,
-
-      (chunk: string) => {
-
-        aiText += chunk;
-
-        this.chatMessages.update(list => {
-
-          const updated = [...list];
-
-          updated[updated.length - 1] = {
-            role: 'assistant',
-            text: aiText
-          };
-
-          return updated;
-        });
-      },
-
-      () => {
-        this.streaming.set(false);
-        eventSource.close();
-      },
-
-      () => {
-        this.streaming.set(false);
-        eventSource.close();
-      }
+    const asset = this.store.selectedAsset();
+    if (!asset || !['flashcards', 'quiz'].includes(action)) return;
+    const target = action as 'flashcards' | 'quiz';
+    this.screen.set(target);
+    if (
+      (target === 'flashcards' && this.flashCards().length) ||
+      (target === 'quiz' && this.quizItems().length)
+    )
+      return;
+    this.generating.set(true);
+    this.pendingAction.set(target);
+    this.toolErrors.update((value) => ({ ...value, [target]: '' }));
+    this.statusMessage.set(`Loading ${target}…`);
+    this.studyRequest = this.ai
+      .processAsset(action, this.workspaceId, asset)
+      .subscribe({
+        next: (result) => {
+          if (!Array.isArray(result.data)) {
+            this.toolErrors.update((value) => ({
+              ...value,
+              [target]: 'Invalid study result. Please retry.',
+            }));
+            this.generating.set(false);
+            this.pendingAction.set(null);
+            return;
+          }
+          if (target === 'flashcards') {
+            this.flashCards.set(result.data as FlashCard[]);
+            this.revealed.set({});
+            this.cardIndex.set(0);
+          } else {
+            this.quizItems.set(result.data as QuizItem[]);
+            this.answers.set({});
+            this.hints.set({});
+            this.submitted.set(false);
+          }
+          if (result.meta)
+            this.studyMeta.update((value) => ({
+              ...value,
+              [target]: result.meta,
+            }));
+          this.generating.set(false);
+          this.pendingAction.set(null);
+          this.statusMessage.set(
+            `${target === 'quiz' ? 'Quiz' : 'Flashcards'} ready.`,
+          );
+        },
+        error: (err) => {
+          this.generating.set(false);
+          this.pendingAction.set(null);
+          this.toolErrors.update((value) => ({
+            ...value,
+            [target]: err.error?.message || 'Generation failed. Please retry.',
+          }));
+          this.statusMessage.set('Generation failed. Please retry.');
+        },
+      });
+  }
+  reveal(index: number) {
+    this.revealed.update((value) => ({ ...value, [index]: !value[index] }));
+  }
+  choose(index: number, answer: string) {
+    if (!this.submitted())
+      this.answers.update((value) => ({ ...value, [index]: answer }));
+  }
+  hint(index: number) {
+    this.hints.update((value) => ({ ...value, [index]: !value[index] }));
+  }
+  submitQuiz() {
+    if (!this.canSubmitQuiz()) return;
+    this.submitted.set(true);
+    this.statusMessage.set(
+      `Quiz complete. Score ${this.score()} out of ${this.quizItems().length}.`,
     );
-}
-
-    loadFlashcards() {
-
-    const asset = this.store.selectedAsset();
-
-    if (!asset) return;
-
-    this.loading = true;
-
-    this.aiService
-        .processAsset(
-            'flashcards',
-            this.workspaceId,
-            asset
-        )
-        .subscribe(res => {
-
-          this.flashCards.set(
-              res.data as FlashCard[]
-          );
-
-          this.aiScreen.set('flashcards');
-
-          this.loading = false;
-        });
+    this.studyContent?.nativeElement.scrollTo({ top: 0 });
+    setTimeout(() => this.quizScore?.nativeElement.focus(), 0);
   }
-
-  loadQuiz() {
-
-    const asset = this.store.selectedAsset();
-
-    if (!asset) return;
-
-    this.loading = true;
-
-    this.aiService
-        .processAsset(
-            'quiz',
-            this.workspaceId,
-            asset
-        )
-        .subscribe(res => {
-
-          this.quizItems.set(
-              res.data as QuizItem[]
-          );
-
-          this.aiScreen.set('quiz');
-
-          this.loading = false;
-        });
+  retryQuiz() {
+    this.answers.set({});
+    this.hints.set({});
+    this.submitted.set(false);
+    this.studyContent?.nativeElement.scrollTo({ top: 0 });
   }
 }

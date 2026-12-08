@@ -1,125 +1,157 @@
-import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
-import { SourceCardsComponent } from '../source-cards/source-cards.component';
+import {
+  Component,
+  Input,
+  Output,
+  EventEmitter,
+  OnChanges,
+  OnDestroy,
+} from '@angular/core';
+import { Subscription } from 'rxjs';
 import { AssetService } from '../../asset.service';
-import { ActivatedRoute } from '@angular/router';
-import { UploadSourceComponent } from '../upload-source/upload-source.component';
-import { Asset } from '../../../../shared/models/source.model';
 import { WorkspaceStore } from '../../workspace.store';
-
+import { AuthService } from '../../../auth/auth.service';
+import { UploadSourceComponent } from '../upload-source/upload-source.component';
+import { Asset } from '../../../../shared/models/asset.model';
 @Component({
   selector: 'app-workspace-sources',
-  imports: [SourceCardsComponent,UploadSourceComponent],
+  imports: [UploadSourceComponent],
   templateUrl: './workspace-sources.component.html',
-  styleUrl: './workspace-sources.component.css'
+  styleUrl: './workspace-sources.component.css',
 })
-export class WorkspaceSourcesComponent {
-  sourcesOpen = true;
-  assets: any[] = [];
-  @Input() workspaceId!: string;
-  @Input() isPublicWorkspace!: boolean;
-
+export class WorkspaceSourcesComponent implements OnChanges, OnDestroy {
+  @Output() sourceSelected = new EventEmitter<void>();
+  selectSource(asset: Asset) {
+    this.store.selectAsset(asset);
+    this.sourceSelected.emit();
+  }
+  @Input() workspaceId = '';
+  @Input() isPublicWorkspace = false;
+  assets: Asset[] = [];
   loading = false;
+  busy = false;
   error = '';
-
   showUploadModal = false;
-
+  private requests = new Subscription();
   constructor(
-    private assetService: AssetService,
-    private route: ActivatedRoute,
-    private store: WorkspaceStore
-
+    private api: AssetService,
+    public store: WorkspaceStore,
+    public auth: AuthService,
   ) {}
-
-  ngOnInit() {
-
-    this.workspaceId = this.route.snapshot.paramMap.get('id')!;
+  ngOnChanges() {
+    this.requests.unsubscribe();
+    this.requests = new Subscription();
+    this.store.clear();
+    this.assets = [];
+    this.showUploadModal = false;
+    this.busy = false;
+    this.store.setLoading(false);
     this.loadAssets();
   }
-
+  ngOnDestroy() {
+    this.requests.unsubscribe();
+  }
   loadAssets() {
+    if (!this.workspaceId) return;
+    this.loading = true;
     this.store.setLoading(true);
-
-    const request$ = this.isPublicWorkspace
-      ? this.assetService.getPublicAssets(this.workspaceId)
-      : this.assetService.getMyAssets(this.workspaceId);
-  
-    request$.subscribe({
-      next: (data) => {
-        this.assets = data || [];
-  
-        this.store.setAssets(this.assets); // ✅ KEY LINE
-  
-        this.store.setLoading(false);
-      },
-      error: () => {
-        this.error = 'Failed to load assets';
-        this.store.setLoading(false);
-      }
-    });
+    this.error = '';
+    const request = this.isPublicWorkspace
+      ? this.api.getPublicAssets(this.workspaceId)
+      : this.api.getMyAssets(this.workspaceId);
+    this.requests.add(
+      request.subscribe({
+        next: (data: Asset[]) => {
+          this.assets = data;
+          this.store.setAssets(data);
+          this.loading = false;
+          this.store.setLoading(false);
+        },
+        error: (err) => {
+          this.error = err.error?.message || 'Could not load sources.';
+          this.loading = false;
+          this.store.setLoading(false);
+        },
+      }),
+    );
   }
-
-
-  toggleSources() {
-    this.sourcesOpen = !this.sourcesOpen;
+  uploadFile(data: { file: File; name?: string }) {
+    if (this.busy) return;
+    const form = new FormData();
+    form.append('workspaceId', this.workspaceId);
+    form.append('type', 'pdf');
+    form.append('name', data.name || data.file.name);
+    form.append('file', data.file);
+    this.busy = true;
+    this.store.setLoading(true);
+    this.error = '';
+    this.requests.add(
+      this.api.createAsset(form).subscribe({
+        next: () => {
+          this.busy = false;
+          this.store.setLoading(false);
+          this.showUploadModal = false;
+          this.loadAssets();
+        },
+        error: (err) => {
+          this.error =
+            err.error?.message || 'PDF upload failed. Check S3 configuration.';
+          this.busy = false;
+          this.store.setLoading(false);
+        },
+      }),
+    );
   }
-
-  addWorkspaceSource() {
-    this.showUploadModal = true;
+  deleteAsset(asset: Asset) {
+    if (this.busy || !confirm(`Delete "${asset.name}"?`)) return;
+    this.busy = true;
+    this.store.setLoading(true);
+    this.error = '';
+    this.requests.add(
+      this.api.delete(asset.id).subscribe({
+        next: () => {
+          this.busy = false;
+          this.store.setLoading(false);
+          this.assets = this.assets.filter((item) => item.id !== asset.id);
+          this.store.setAssets(this.assets);
+        },
+        error: (err) => {
+          this.error = err.error?.message || 'Could not delete source.';
+          this.busy = false;
+          this.store.setLoading(false);
+        },
+      }),
+    );
   }
-
-
-  deleteAsset(assetId: string) {
-    if (!confirm('Delete this asset?')) return;
-
-    this.assetService.delete(assetId).subscribe({
-      next: () => {
-        this.assets = this.assets.filter(a => a._id !== assetId);
-      },
-      error: () => this.error = 'Failed to delete asset'
-    });
-  }
-
-
-openUpload() {
-  this.showUploadModal = true;
-}
-
-closeUpload() {
-  this.showUploadModal = false;
-}
-
-uploadFile(data: { file?: File; url?: string; name?: string }) {
-
-  const formData = new FormData();
-
-  formData.append('workspaceId', this.workspaceId);
-
-  formData.append('name', data.name?.trim() || 'Untitled');
-
-  if (data.url) {
-    formData.append('url', data.url);
-    formData.append('type', 'url');
-  }
-
-  if (data.file) {
-    formData.append('file', data.file);
-    formData.append('type', 'pdf'); // or detect dynamically
-  }
-
-  this.assetService.createAsset(formData).subscribe({
-    next: () => {
-      this.loadAssets();
-      this.closeUpload();
-    },
-    error: (err) => {
-      console.log(err);
-      this.error = 'Failed to add source';
+  replaceAsset(asset: Asset, event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || this.busy) return;
+    if (
+      !file.name.toLowerCase().endsWith('.pdf') ||
+      file.size > 5 * 1024 * 1024
+    ) {
+      this.error = 'Choose a PDF up to 5 MB.';
+      return;
     }
-  });
-}
-
-selectAsset(asset: Asset) {
-  this.store.selectAsset(asset); 
-}
-
+    this.busy = true;
+    this.store.setLoading(true);
+    this.error = '';
+    this.requests.add(
+      this.api.replace(asset.id, file).subscribe({
+        next: () => {
+          this.busy = false;
+          this.store.setLoading(false);
+          this.loadAssets();
+        },
+        error: (err) => {
+          this.error =
+            err.error?.message ||
+            'Replacement failed; original source retained.';
+          this.busy = false;
+          this.store.setLoading(false);
+        },
+      }),
+    );
+  }
 }

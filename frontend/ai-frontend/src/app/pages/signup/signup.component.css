@@ -1,0 +1,54 @@
+h1 {
+  font-size: 1.9rem;
+  font-weight: 650;
+  margin-bottom: 8px;
+}
+.registration-notice {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  padding: 12px;
+  border: 1px solid #c9dbe5;
+  background: #f1f8fc;
+  border-radius: 8px;
+  color: #294c65;
+  margin: 16px 0;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+label,
+input {
+  display: block;
+  width: 100%;
+}
+label {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin: 12px 0 6px;
+}
+input:disabled {
+  background: #f7f8fa;
+  color: #667580;
+  opacity: 1;
+}
+.button {
+  width: 100%;
+  margin-top: 20px;
+}
+.privacy-copy,
+.sign-in-link {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin: 16px 0 0;
+}
+.sign-in-link {
+  text-align: center;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.privacy-copy a,
+.sign-in-link a {
+  text-decoration: underline;
+}
