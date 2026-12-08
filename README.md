@@ -8,9 +8,6 @@ An Angular and NestJS application that turns uploaded PDFs into summaries, conve
 
 ## Features
 
-**Private workspaces:**
-![Landing page](screenshots/landing.webp)
-
 - **Private workspaces:** create, rename and delete workspaces, with grid and list views for organising reading material.
 - **PDF sources:** upload text-based PDFs, select between documents, open authorised temporary download links, replace files and remove sources.
 - **Streaming summaries and chat:** read responses as they arrive, stop generation, and ask follow-up questions about the selected PDF.
