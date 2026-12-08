@@ -10,12 +10,15 @@ import type { Response } from 'express';
 import { AiService } from './ai.service';
 import { JwtAuthGuard } from '../auth/jwt.guard';
 import { AiRequestDto } from './dto/ai-request.dto';
+import { GetUser } from '../auth/get-user.decorator';
+import type { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
 @Controller('ai')
 export class AiController {
   constructor(private readonly aiService: AiService) {}
   @Post('process')
   @UseGuards(JwtAuthGuard)
   async processAi(
+    @GetUser() user: JwtPayload,
     @Body() dto: AiRequestDto,
     @Res({ passthrough: true }) res: Response,
   ) {
@@ -23,7 +26,11 @@ export class AiController {
     const closed = () => controller.abort();
     res.on('close', closed);
     try {
-      return await this.aiService.processAiRequest(dto, controller.signal);
+      return await this.aiService.processAiRequest(
+        user.userId,
+        dto,
+        controller.signal,
+      );
     } finally {
       res.off('close', closed);
     }
@@ -31,7 +38,13 @@ export class AiController {
 
   @Post('stream')
   @UseGuards(JwtAuthGuard)
-  async stream(@Body() dto: AiRequestDto, @Res() res: Response) {
+  async stream(
+    @GetUser() user: JwtPayload,
+    @Body() dto: AiRequestDto,
+    @Res() res: Response,
+  ) {
+    // Reject unauthorised callers with an HTTP error before opening SSE.
+    await this.aiService.assertWorkspaceAccess(user.userId, dto.workspaceId);
     const controller = new AbortController();
     const closed = () => controller.abort();
     res.on('close', closed);
@@ -51,6 +64,7 @@ export class AiController {
     }, 15000);
     try {
       await this.aiService.stream(
+        user.userId,
         dto,
         (text) => send('chunk', { text }),
         controller.signal,

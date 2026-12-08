@@ -14,6 +14,7 @@ import { Prisma, Asset } from '@prisma/client';
 import { parseGeneratedArray } from './structured-results';
 import { randomUUID } from 'crypto';
 import { studyCacheKey } from './cache-key';
+import { WorkspaceAccessService } from '../../common/access/workspace-access.service';
 type Job = {
   controller: AbortController;
   listeners: Set<(text: string) => void>;
@@ -27,6 +28,7 @@ export class AiService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pdf: PdfExtractorService,
+    private readonly access: WorkspaceAccessService,
   ) {}
   private client() {
     if (!process.env.CLAUDE_API_KEY)
@@ -42,7 +44,11 @@ export class AiService {
   private model() {
     return process.env.CLAUDE_MODEL || 'claude-haiku-4-5';
   }
-  async loadContent(dto: AiRequestDto) {
+  assertWorkspaceAccess(userId: string, workspaceId: string) {
+    return this.access.requirePrivate(userId, workspaceId, true);
+  }
+  async loadContent(userId: string, dto: AiRequestDto) {
+    await this.assertWorkspaceAccess(userId, dto.workspaceId);
     const asset = await this.prisma.asset.findUnique({
       where: { id: dto.assetId },
     });
@@ -231,12 +237,13 @@ export class AiService {
     };
   }
   private async run(
+    userId: string,
     dto: AiRequestDto,
     onChunk: (text: string) => void,
     signal: AbortSignal,
     onMeta?: (meta: AiMetadata) => void,
   ): Promise<AiResult> {
-    const { asset, content } = await this.loadContent(dto);
+    const { asset, content } = await this.loadContent(userId, dto);
     if (signal.aborted) throw new Error('Request cancelled');
     const model = this.model();
     const key = studyCacheKey(dto.action, content, model);
@@ -294,12 +301,14 @@ export class AiService {
     }
   }
   processAiRequest(
+    userId: string,
     dto: AiRequestDto,
     signal: AbortSignal = new AbortController().signal,
   ): Promise<AiResult> {
-    return this.run(dto, () => {}, signal);
+    return this.run(userId, dto, () => {}, signal);
   }
   async stream(
+    userId: string,
     dto: AiRequestDto,
     onChunk: (text: string) => void,
     signal: AbortSignal,
@@ -307,6 +316,6 @@ export class AiService {
   ) {
     if (!['summary', 'chat'].includes(dto.action))
       throw new BadRequestException('Only summary and chat support streaming.');
-    await this.run(dto, onChunk, signal, onMeta);
+    await this.run(userId, dto, onChunk, signal, onMeta);
   }
 }

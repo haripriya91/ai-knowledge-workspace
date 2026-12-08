@@ -21,6 +21,7 @@ export class WorkspaceController {
   }
 
   @Post('publicWorkspaces')
+  @UseGuards(JwtAuthGuard)
   createPublicWorkspace(@Body() dto: CreateWorkspaceDto) {
     return this.workspaceService.createPublic(dto);
   }
@@ -38,7 +39,11 @@ export class WorkspaceController {
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard)
-  rename(@GetUser() user: JwtPayload, @Param('id') id: string, @Body('name') name: string) {
+  rename(
+    @GetUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Body('name') name: string,
+  ) {
     return this.workspaceService.rename(user.userId, id, name);
   }
   @Delete(':id')

@@ -1,3 +1,4 @@
+import { jwtSecret } from './jwt-secret';
 import { Module } from '@nestjs/common';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -7,9 +8,11 @@ import { MailModule } from '../mail/mail.module';
 
 @Module({
   imports: [
-    JwtModule.register({
-      secret: process.env.JWT_SECRET || 'super-secret',
-      signOptions: { expiresIn: '1d' },
+    JwtModule.registerAsync({
+      useFactory: () => ({
+        secret: jwtSecret(),
+        signOptions: { expiresIn: '1d' },
+      }),
     }),
     MailModule,
   ],

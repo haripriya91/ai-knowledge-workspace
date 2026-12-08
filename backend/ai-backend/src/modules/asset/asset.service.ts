@@ -1,3 +1,5 @@
+import { WorkspaceAccessService } from '../../common/access/workspace-access.service';
+import { PUBLIC_ASSET_SELECT } from '../../common/access/public-select';
 import {
   ForbiddenException,
   Injectable,
@@ -17,6 +19,7 @@ export class AssetService {
     private readonly prisma: PrismaService,
     private readonly s3Service: S3Service,
     private readonly pdfExtractorService: PdfExtractorService,
+    private readonly access: WorkspaceAccessService,
   ) {}
   private validate(
     file?: Express.Multer.File,
@@ -44,15 +47,7 @@ export class AssetService {
     file?: Express.Multer.File,
   ) {
     this.validate(file);
-    const workspace = await this.prisma.workspace.findUnique({
-      where: { id: dto.workspaceId },
-    });
-    if (!workspace) throw new NotFoundException('Workspace not found');
-    const hasAccess = await this.prisma.workspaceUser.findFirst({
-      where: { workspaceId: dto.workspaceId, userId },
-    });
-    if (!workspace.isPublic && !hasAccess)
-      throw new ForbiddenException('No access');
+    await this.access.requirePrivate(userId, dto.workspaceId, true);
     const extractedText = await this.pdfExtractorService.extractBuffer(
       file.buffer,
     );
@@ -66,7 +61,7 @@ export class AssetService {
           userId,
           extractedText,
           workspaceId: dto.workspaceId,
-          isPublic: workspace.isPublic,
+          isPublic: false,
         },
       });
     } catch (error) {
@@ -85,24 +80,31 @@ export class AssetService {
     );
   }
   async getMyAssets(userId: string, workspaceId: string) {
+    await this.access.requirePrivate(userId, workspaceId);
     return this.withUrls(
       await this.prisma.asset.findMany({
-        where: { userId, workspaceId },
+        where: { workspaceId },
+        select: {
+          ...PUBLIC_ASSET_SELECT,
+          userId: true,
+          filePath: true,
+          createdAt: true,
+        },
         orderBy: { createdAt: 'asc' },
       }),
     );
   }
   async getPublicAssets(workspaceId: string) {
-    return this.withUrls(
-      await this.prisma.asset.findMany({
-        where: { isPublic: true, workspaceId },
-        orderBy: { createdAt: 'asc' },
-      }),
-    );
+    return this.prisma.asset.findMany({
+      where: { isPublic: true, workspaceId, workspace: { isPublic: true } },
+      select: PUBLIC_ASSET_SELECT,
+      orderBy: { createdAt: 'asc' },
+    });
   }
   private async owned(userId: string, id: string) {
     const asset = await this.prisma.asset.findUnique({ where: { id } });
     if (!asset) throw new NotFoundException('Asset not found');
+    await this.access.requirePrivate(userId, asset.workspaceId, true);
     if (asset.userId !== userId) throw new ForbiddenException('Not allowed');
     return asset;
   }

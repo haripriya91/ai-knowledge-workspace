@@ -3,7 +3,7 @@
     <h2>
       Sources <span>{{ assets.length }}</span>
     </h2>
-    @if (auth.isLoggedIn()) {
+    @if (auth.isLoggedIn() && !isPublicWorkspace) {
       <button
         class="button soft"
         [disabled]="busy"
@@ -21,7 +21,7 @@
   }
   @if (!loading && !assets.length) {
     <p class="subtle source-empty">
-      {{ auth.isLoggedIn() ? 'Your reading starts here. Add a PDF to begin.' : 'No PDFs have been shared in this workspace yet.' }}
+      {{ auth.isLoggedIn() && !isPublicWorkspace ? 'Your reading starts here. Add a PDF to begin.' : 'No PDFs have been shared in this workspace yet.' }}
     </p>
   }
   @for (asset of assets; track asset.id) {
@@ -44,6 +44,7 @@
           ></span
         >
       </button>
+      @if (!isPublicWorkspace) {
       <details class="source-actions">
         <summary [attr.aria-label]="'Actions for ' + asset.name">•••</summary>
         <div>
@@ -70,6 +71,7 @@
           }
         </div>
       </details>
+      }
     </article>
   }
   @if (busy && !showUploadModal) {

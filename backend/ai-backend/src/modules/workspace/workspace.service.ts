@@ -1,3 +1,8 @@
+import { WorkspaceAccessService } from '../../common/access/workspace-access.service';
+import {
+  WORKSPACE_CARD_SELECT,
+  PUBLIC_WORKSPACE_SELECT,
+} from '../../common/access/public-select';
 import {
   Injectable,
   ForbiddenException,
@@ -14,6 +19,7 @@ export class WorkspaceService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: S3Service,
+    private readonly access: WorkspaceAccessService,
   ) {}
   async create(userId: string, dto: CreateWorkspaceDto) {
     const workspace = await this.prisma.workspace.create({
@@ -32,9 +38,7 @@ export class WorkspaceService {
   }
 
   private async requireOwner(userId: string, workspaceId: string) {
-    const member = await this.prisma.workspaceUser.findUnique({
-      where: { userId_workspaceId: { userId, workspaceId } },
-    });
+    const member = await this.access.requirePrivate(userId, workspaceId);
     if (member?.role !== 'OWNER')
       throw new ForbiddenException('Only the workspace owner can change it.');
   }
@@ -66,80 +70,52 @@ export class WorkspaceService {
     return { deleted: true };
   }
 
-  async createPublic(dto: CreateWorkspaceDto) {
-    return this.prisma.workspace.create({
-      data: {
-        name: dto.name || 'Untitled',
-        description: dto.description,
-        category: dto.category,
-        thumbnail: dto.thumbnail,
-        isPublic: true,
-      },
-    });
+  async createPublic(_dto: CreateWorkspaceDto) {
+    throw new ForbiddenException(
+      'Public workspace publishing is managed separately.',
+    );
   }
 
   async getUserWorkspaces(userId: string) {
     return this.prisma.workspace.findMany({
-      where: {
-        workspaceUsers: {
-          some: { userId },
-        },
-      },
-      include: {
-        assets: true,
-      },
+      where: { isPublic: false, workspaceUsers: { some: { userId } } },
+      select: WORKSPACE_CARD_SELECT,
     });
   }
 
   async getPublicWorkspaces() {
     return this.prisma.workspace.findMany({
-      where: {
-        isPublic: true,
-      },
-      include: {
-        assets: true,
-      },
+      where: { isPublic: true },
+      select: PUBLIC_WORKSPACE_SELECT,
     });
   }
 
-  async joinWorkspace(userId: string, workspaceId: string) {
-    return this.prisma.workspaceUser.create({
-      data: {
-        userId,
-        workspaceId,
-        role: 'MEMBER',
-      },
-    });
+  async joinWorkspace(_userId: string, _workspaceId: string) {
+    throw new ForbiddenException('Joining workspaces by ID is not supported.');
   }
 
   async getWorkspaceDetails(id: string, userId?: string) {
     const workspace = await this.prisma.workspace.findUnique({
       where: { id },
-      include: {
-        assets: true,
-        workspaceUsers: userId
-          ? {
-              where: { userId },
-              select: { userId: true, role: true },
-            }
-          : false,
+      select: { id: true, isPublic: true },
+    });
+    if (!workspace) throw new NotFoundException('Workspace not found');
+    if (workspace.isPublic) {
+      return this.prisma.workspace.findUnique({
+        where: { id },
+        select: PUBLIC_WORKSPACE_SELECT,
+      });
+    }
+    await this.access.requirePrivate(userId!, id);
+    return this.prisma.workspace.findUnique({
+      where: { id },
+      select: {
+        ...WORKSPACE_CARD_SELECT,
+        workspaceUsers: {
+          where: { userId },
+          select: { userId: true, role: true },
+        },
       },
     });
-    if (!workspace) {
-      throw new NotFoundException('Workspace not found');
-    }
-
-    if (workspace.isPublic) {
-      return workspace;
-    }
-
-    const hasAccess = workspace.workspaceUsers?.length > 0;
-
-    if (!userId)
-      throw new UnauthorizedException('Sign in to access this workspace.');
-    if (!hasAccess)
-      throw new ForbiddenException('You do not have access to this workspace.');
-
-    return workspace;
   }
 }
