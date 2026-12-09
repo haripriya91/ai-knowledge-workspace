@@ -103,6 +103,35 @@ describe('Workspace viewport layout', () => {
     ).toBeLessThanOrEqual(window.innerHeight);
     fixture.destroy();
   });
+  it('expands without losing drafts and restores focus and background on Escape', async () => {
+    const fixture = await create();
+    const element = fixture.nativeElement as HTMLElement;
+    const page = fixture.debugElement.query(By.directive(WorkspaceDetailsComponent)).componentInstance as WorkspaceDetailsComponent;
+    page.chatInput.set('Keep this draft');
+    fixture.detectChanges();
+    const panel = element.querySelector('.study-panel') as HTMLElement;
+    const content = element.querySelector('.study-content') as HTMLElement;
+    const normalHeight = content.clientHeight;
+    const heading = element.querySelector('.workspace-heading') as HTMLElement;
+    const button = element.querySelector('.study-expand-button') as HTMLButtonElement;
+    button.focus(); button.click(); fixture.detectChanges();
+    expect(panel.getAttribute('aria-modal')).toBe('true');
+    expect(panel.getBoundingClientRect().top).toBe(0);
+    expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight + 1);
+    expect(content.clientHeight).toBeGreaterThan(normalHeight);
+    expect(heading.inert).toBeTrue();
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
+    expect(panel.contains(document.activeElement)).toBeTrue();
+    expect(document.activeElement).not.toBe(button);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(panel.getAttribute('aria-modal')).toBeNull();
+    expect(heading.inert).toBeFalse();
+    expect(document.activeElement).toBe(button);
+    expect(page.chatInput()).toBe('Keep this draft');
+    button.click(); fixture.detectChanges(); fixture.destroy();
+    expect(heading.inert).toBeFalse();
+  });
   it('flips the real study card without expanding the answer below it', async () => {
     const fixture = await create();
     const element = fixture.nativeElement as HTMLElement;

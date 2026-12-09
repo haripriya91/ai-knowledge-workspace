@@ -5,49 +5,75 @@
   aria-describedby="upload-help"
   (cancel)="cancel($event)"
 >
-  <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl p-6 space-y-4">
-    <h2 id="upload-title" class="text-xl font-semibold">Add a PDF source</h2>
-    <p id="upload-help" class="text-sm text-gray-600">
-      Text-based PDFs, up to 5 MB and 100 pages. Scanned documents, DOCX and
-      URLs are not supported in this version.
+  <div class="bg-white w-full max-w-lg rounded-2xl p-6 space-y-4">
+    <h2 id="upload-title">Add a source</h2>
+    <p id="upload-help">
+      PDF, DOCX or UTF-8 TXT, up to 5 MB. Sources support 120,000 characters;
+      PDFs support 100 pages. Scanned PDFs need readable text.
     </p>
+    <div role="group" aria-label="Source input">
+      <button
+        class="button"
+        [class.primary]="mode === 'file'"
+        [attr.aria-pressed]="mode === 'file'"
+        (click)="mode = 'file'; error = ''"
+        [disabled]="busy"
+      >
+        Upload file
+      </button>
+      <button
+        class="button"
+        [class.primary]="mode === 'text'"
+        [attr.aria-pressed]="mode === 'text'"
+        (click)="mode = 'text'; error = ''"
+        [disabled]="busy"
+      >
+        Paste text
+      </button>
+    </div>
     <label class="block"
       >Name (optional)<input
         autofocus
-        class="block w-full border rounded p-2"
+        maxlength="120"
         [value]="name"
         (input)="name = $any($event.target).value"
         [disabled]="busy"
     /></label>
-    <label class="block"
-      >PDF file<input
-        class="block w-full border rounded p-2"
-        type="file"
-        accept="application/pdf,.pdf"
-        (change)="onFileChange($event)"
-        [disabled]="busy"
-    /></label>
+    @if (mode === "file") {
+      <label class="block"
+        >Source file<input
+          type="file"
+          accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+          (change)="onFileChange($event)"
+          [disabled]="busy"
+      /></label>
+    } @else {
+      <label class="block"
+        >Source text<textarea
+          rows="8"
+          maxlength="120000"
+          [value]="text"
+          (input)="text = $any($event.target).value"
+          [disabled]="busy"
+        ></textarea></label
+      ><small>{{ text.length }} / 120,000 characters</small>
+    }
     <p class="subtle">
-      Your PDF is stored in the workspace. Its text is sent to Claude when you
-      use AI study tools.
+      Uploaded files use private storage. Pasted text is saved in your
+      workspace. Source text is sent to Claude when you request AI study tools.
     </p>
     @if (error || serverError) {
-      <p role="alert" class="text-red-700">{{ error || serverError }}</p>
+      <p role="alert" class="notice error">{{ error || serverError }}</p>
     }
     <div class="flex justify-end gap-3">
-      <button
-        class="border rounded px-4 py-2"
-        (click)="close.emit()"
-        [disabled]="busy"
-      >
-        Cancel
-      </button>
-      <button
-        class="bg-blue-600 text-white rounded px-4 py-2 disabled:opacity-50"
+      <button class="button secondary" (click)="close.emit()" [disabled]="busy">
+        Cancel</button
+      ><button
+        class="button primary"
         (click)="submit()"
-        [disabled]="busy || !file"
+        [disabled]="busy || (mode === 'file' ? !file : !text.trim())"
       >
-        {{ busy ? "Uploading…" : "Upload PDF" }}
+        {{ busy ? "Saving…" : "Add source" }}
       </button>
     </div>
   </div>

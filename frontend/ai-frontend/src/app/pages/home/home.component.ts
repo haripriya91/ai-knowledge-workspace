@@ -31,10 +31,10 @@ export class HomeComponent {
       copy: 'Upload a PDF and explore it with your study tools.',
     },
     {
-      label: 'DOC & text',
+      label: 'DOCX & text',
       kind: 'documents',
-      status: 'Planned',
-      copy: 'Bring more of your written material into one place.',
+      status: 'Available',
+      copy: 'Upload DOCX or UTF-8 TXT files, or paste your own text.',
     },
     {
       label: 'Websites & blogs',

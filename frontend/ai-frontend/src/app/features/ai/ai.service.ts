@@ -27,7 +27,7 @@ export class AiService {
       workspaceId,
       assetId: asset.id,
       question,
-      history,
+      requestId: action === 'chat' ? crypto.randomUUID() : undefined,
     });
   }
   async stream(
@@ -46,7 +46,13 @@ export class AiService {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${this.auth.getToken() || ''}`,
       },
-      body: JSON.stringify({ action, workspaceId, assetId, question, history }),
+      body: JSON.stringify({
+        action,
+        workspaceId,
+        assetId,
+        question,
+        requestId: action === 'chat' ? crypto.randomUUID() : undefined,
+      }),
       signal,
     });
     if (response.status === 401) this.auth.logout();

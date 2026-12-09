@@ -7,6 +7,11 @@ import {
   Output,
   ViewChild,
 } from '@angular/core';
+export interface SourceInput {
+  file?: File;
+  name: string;
+  text?: string;
+}
 @Component({
   selector: 'app-upload-source',
   standalone: true,
@@ -15,6 +20,15 @@ import {
 })
 export class UploadSourceComponent implements AfterViewInit {
   @ViewChild('dialog') dialog!: ElementRef<HTMLDialogElement>;
+  @Input() busy = false;
+  @Input() serverError = '';
+  @Output() close = new EventEmitter<void>();
+  @Output() upload = new EventEmitter<SourceInput>();
+  mode: 'file' | 'text' = 'file';
+  file: File | null = null;
+  name = '';
+  text = '';
+  error = '';
   ngAfterViewInit() {
     this.dialog.nativeElement.showModal();
   }
@@ -22,36 +36,33 @@ export class UploadSourceComponent implements AfterViewInit {
     event.preventDefault();
     if (!this.busy) this.close.emit();
   }
-  @Input() busy = false;
-  @Input() serverError = '';
-  @Output() close = new EventEmitter<void>();
-  @Output() upload = new EventEmitter<{ file: File; name?: string }>();
-  file: File | null = null;
-  name = '';
-  error = '';
   onFileChange(event: Event) {
     const file = (event.target as HTMLInputElement).files?.[0];
     this.error = '';
     this.file = null;
     if (!file) return;
-    if (
-      !file.name.toLowerCase().endsWith('.pdf') ||
-      file.size > 5 * 1024 * 1024
-    ) {
-      this.error = 'Choose a PDF up to 5 MB.';
+    if (!/\.(pdf|docx|txt)$/i.test(file.name) || file.size > 5 * 1024 * 1024) {
+      this.error = 'Choose a PDF, DOCX or TXT file up to 5 MB.';
       return;
     }
     this.file = file;
   }
   submit() {
     if (this.busy) return;
-    if (!this.file) {
-      this.error = 'Choose a PDF first.';
-      return;
-    }
-    this.upload.emit({
-      file: this.file,
-      name: this.name.trim() || this.file.name,
-    });
+    if (this.mode === 'text') {
+      if (!this.text.trim() || this.text.length > 120000) {
+        this.error = 'Enter between 1 and 120,000 characters.';
+        return;
+      }
+      this.upload.emit({
+        name: this.name.trim() || 'Text source',
+        text: this.text,
+      });
+    } else if (this.file)
+      this.upload.emit({
+        name: this.name.trim() || this.file.name,
+        file: this.file,
+      });
+    else this.error = 'Choose a source file first.';
   }
 }

@@ -17,7 +17,7 @@ import { JwtAuthGuard } from '../auth/jwt.guard';
 import type { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
 
 import { AssetService } from './asset.service';
-import { CreateAssetDto } from './dto/create-asset.dto';
+import { CreateAssetDto, TextSourceDto } from './dto/create-asset.dto';
 
 @Controller('assets')
 export class AssetController {
@@ -52,6 +52,22 @@ export class AssetController {
     return this.assetService.getPublicAssets(workspaceId);
   }
 
+  @Get('source/:assetId/text')
+  @UseGuards(JwtAuthGuard)
+  text(@GetUser() user: JwtPayload, @Param('assetId') id: string) {
+    return this.assetService.sourceText(user.userId, id);
+  }
+
+  @Patch(':assetId/text')
+  @UseGuards(JwtAuthGuard)
+  editText(
+    @GetUser() user: JwtPayload,
+    @Param('assetId') id: string,
+    @Body() dto: TextSourceDto,
+  ) {
+    return this.assetService.updateText(user.userId, id, dto.name, dto.text);
+  }
+
   @Delete(':assetId')
   @UseGuards(JwtAuthGuard)
   deleteAsset(@GetUser() user: JwtPayload, @Param('assetId') assetId: string) {
@@ -60,7 +76,9 @@ export class AssetController {
 
   @Patch(':assetId/file')
   @UseGuards(JwtAuthGuard)
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }),
+  )
   replaceFile(
     @GetUser() user: JwtPayload,
     @Param('assetId') assetId: string,

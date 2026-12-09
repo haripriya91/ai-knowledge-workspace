@@ -77,7 +77,11 @@
           (sourceSelected)="closeSources()"
         />
       </aside>
-      <main class="study-panel" [class.mobile-hidden]="mobileSources()">
+      <main #studyPanel class="study-panel" [class.mobile-hidden]="mobileSources()"
+        [class.study-expanded]="studyExpanded()"
+        [attr.role]="studyExpanded() ? 'dialog' : null"
+        [attr.aria-modal]="studyExpanded() ? 'true' : null"
+        [attr.aria-label]="studyExpanded() ? 'Expanded study area' : null">
         @if (sourcesCollapsed()) {
           <button
             class="text-button desktop-only"
@@ -88,48 +92,64 @@
             Show sources
           </button>
         }
-        <div class="study-tabs" role="tablist" aria-label="Study views">
-          @for (tab of tabs; track tab.id; let i = $index) {
-            <button
-              [id]="'study-tab-' + tab.id"
-              role="tab"
-              [attr.aria-selected]="screen() === tab.id"
-              [attr.aria-controls]="'study-panel-' + tab.id"
-              [tabindex]="screen() === tab.id ? 0 : -1"
-              (keydown)="tabKey($event, i)"
-              (click)="selectScreen(tab.id)"
-            >
-              <span class="tab-icon" aria-hidden="true"
-                ><svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                >
-                  @if (tab.id === "chat") {
-                    <path d="M4 4h16v12H9l-5 4Z" />
-                  } @else if (tab.id === "flashcards") {
-                    <rect x="6" y="7" width="14" height="13" rx="2" />
-                    <path d="M16 4H4v12" />
-                  } @else {
-                    <path d="m5 12 4 4L19 6" />
-                  }</svg></span
-              >{{ tab.label }}
-              @if (
-                pendingAction() === tab.id ||
-                (tab.id === "chat" && pendingAction() === "summary")
-              ) {
-                <span class="tab-spinner" aria-hidden="true"></span
-                ><span class="sr-only">Loading</span>
-              }
-            </button>
+        <div class="study-toolbar">
+          <button #expandStudyButton type="button" class="study-expand-button"
+            (click)="toggleStudyExpanded()" [attr.aria-expanded]="studyExpanded()"
+            [attr.aria-label]="studyExpanded() ? 'Restore study area' : 'Expand study area'"
+            [title]="studyExpanded() ? 'Restore (Escape)' : 'Expand study area'">
+            <span aria-hidden="true">{{ studyExpanded() ? '↙' : '↗' }}</span>
+            <span class="expand-label">{{ studyExpanded() ? 'Restore' : 'Expand' }}</span>
+          </button>
+          <div class="study-tabs" role="tablist" aria-label="Study views">
+            @for (tab of tabs; track tab.id; let i = $index) {
+              <button
+                [id]="'study-tab-' + tab.id"
+                role="tab"
+                [attr.aria-selected]="screen() === tab.id"
+                [attr.aria-controls]="'study-panel-' + tab.id"
+                [tabindex]="screen() === tab.id ? 0 : -1"
+                (keydown)="tabKey($event, i)"
+                (click)="selectScreen(tab.id)"
+              >
+                <span class="tab-icon" aria-hidden="true"
+                  ><svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                  >
+                    @if (tab.id === "chat") {
+                      <path d="M4 4h16v12H9l-5 4Z" />
+                    } @else if (tab.id === "flashcards") {
+                      <rect x="6" y="7" width="14" height="13" rx="2" />
+                      <path d="M16 4H4v12" />
+                    } @else {
+                      <path d="m5 12 4 4L19 6" />
+                    }</svg></span
+                >{{ tab.label }}
+                @if (
+                  pendingAction() === tab.id ||
+                  (tab.id === "chat" && pendingAction() === "summary")
+                ) {
+                  <span class="tab-spinner" aria-hidden="true"></span
+                  ><span class="sr-only">Loading</span>
+                }
+              </button>
+            }
+          </div>
+          @if (!workspace.isPublic) {
+            <app-source-notes [asset]="store.selectedAsset()" />
           }
         </div>
         <div class="source-context">
           <span class="source-name"
-            ><span class="pdf-mini" aria-hidden="true">PDF</span
+            ><span class="pdf-mini" aria-hidden="true">{{
+              store.selectedAsset()?.type === "text"
+                ? "TXT"
+                : (store.selectedAsset()?.type || "pdf").toUpperCase()
+            }}</span
             >{{
-              store.selectedAsset()?.name || "Choose a PDF to get started"
+              store.selectedAsset()?.name || "Choose a source to get started"
             }}</span
           >
           @if (!auth.isLoggedIn()) {
@@ -140,7 +160,7 @@
               [disabled]="busy() || !store.selectedAsset()"
               (click)="handleAiAction('summary')"
             >
-              {{ summaryReady() ? "View summary" : "Summarize PDF" }}
+              {{ summaryReady() ? "View summary" : "Summarize source" }}
             </button>
           }
         </div>
@@ -191,15 +211,66 @@
                       <span class="empty-symbol" aria-hidden="true">✦</span>
                       <h2>Make room for understanding.</h2>
                       <p>
-                        Select a PDF, explore its key ideas, then ask a question
-                        in your own words.
+                        Select a source, explore its key ideas, then ask a
+                        question in your own words.
                       </p>
                       <p class="subtle">
-                        Summaries and study sets are saved for reuse. Chat stays
-                        in this page session.
+                        Summaries and study sets are saved for reuse. Chat is
+                        saved privately for this source version.
                       </p>
                     </div>
                   }
+                  <div class="chat-history-tools">
+                    @if (historyLoading()) {
+                      <p role="status">Loading saved chat…</p>
+                    }
+                    @if (historyError()) {
+                      <p class="notice error" role="alert">
+                        {{ historyError() }}
+                      </p>
+                      <button class="button secondary" (click)="loadHistory()">
+                        Retry saved chat
+                      </button>
+                    }
+                    @if (historyVersions().length > 1) {
+                      <label
+                        >Chat version
+                        <select
+                          aria-label="Chat version"
+                          [value]="chatVersion()"
+                          (change)="loadHistory(+$any($event.target).value)"
+                          [disabled]="busy()"
+                        >
+                          @for (version of historyVersions(); track version) {
+                            <option [value]="version">
+                              Version {{ version
+                              }}{{
+                                version ===
+                                (store.selectedAsset()?.contentVersion || 1)
+                                  ? " · current"
+                                  : ""
+                              }}
+                            </option>
+                          }
+                        </select></label
+                      >
+                    }
+                    @if (previousVersion) {
+                      <p class="notice">
+                        Earlier source version. Choose the current version to
+                        send messages.
+                      </p>
+                    }
+                    @if (hasOlderMessages()) {
+                      <button
+                        class="button secondary"
+                        (click)="loadHistory(undefined, true)"
+                        [disabled]="busy()"
+                      >
+                        Load earlier messages
+                      </button>
+                    }
+                  </div>
                   <section aria-label="Conversation">
                     @for (message of chatMessages(); track $index) {
                       <article
@@ -210,6 +281,15 @@
                           message.role === "user" ? "You" : "Assistant"
                         }}</span
                         ><markdown [data]="message.text" />
+                        @if (message.status && message.status !== "complete") {
+                          <p class="subtle">
+                            {{
+                              message.status === "pending"
+                                ? "Response pending"
+                                : "Incomplete response · " + message.status
+                            }}
+                          </p>
+                        }
                       </article>
                     }
                   </section>
@@ -441,21 +521,27 @@
           <div class="chat-composer">
             <form (submit)="$event.preventDefault(); sendMessage()">
               <label class="sr-only" for="chat-question"
-                >Question about selected PDF</label
+                >Question about selected source</label
               ><input
                 id="chat-question"
-                placeholder="Ask about this PDF…"
+                placeholder="Ask about this source…"
                 maxlength="4000"
                 [value]="chatInput()"
                 (input)="chatInput.set($any($event.target).value)"
                 [disabled]="
-                  busy() || !store.selectedAsset() || !auth.isLoggedIn()
+                  busy() ||
+                  previousVersion ||
+                  !!historyError() ||
+                  !store.selectedAsset() ||
+                  !auth.isLoggedIn()
                 "
               /><button
                 class="button primary"
                 type="submit"
                 [disabled]="
                   busy() ||
+                  previousVersion ||
+                  !!historyError() ||
                   !chatInput().trim() ||
                   !store.selectedAsset() ||
                   !auth.isLoggedIn()
@@ -466,11 +552,17 @@
             </form>
             <div class="composer-footer">
               <p>
-                AI can make mistakes. Check key information against the PDF.
+                AI can make mistakes. Check key information against the source.
               </p>
               <button
                 class="text-button"
-                [disabled]="busy() || !chatMessages().length"
+                [disabled]="
+                  streaming() ||
+                  generating() ||
+                  historyLoading() ||
+                  store.loading() ||
+                  !chatMessages().length
+                "
                 (click)="clearChat()"
               >
                 Clear chat

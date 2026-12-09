@@ -1,6 +1,6 @@
 # AI Knowledge Workspace
 
-An Angular and NestJS application that turns uploaded PDFs into summaries, conversational Q&A, flashcards and quizzes. PostgreSQL stores workspaces and reusable study results; private S3 storage holds original documents; Claude generates answers from the selected source.
+An Angular and NestJS application that turns documents and pasted text into summaries, conversational Q&A, flashcards and quizzes. PostgreSQL stores workspaces and reusable study results; private S3 storage holds original documents; Claude generates answers from the selected source.
 
 **TypeScript · Angular 19 · NestJS 11 · PostgreSQL · Prisma · AWS S3 · Anthropic Claude · Docker · GitHub Actions**
 
@@ -9,15 +9,19 @@ An Angular and NestJS application that turns uploaded PDFs into summaries, conve
 ## Features
 
 - **Private workspaces:** create, rename and delete workspaces, with grid and list views for organising reading material.
-- **PDF sources:** upload text-based PDFs, select between documents, open authorised temporary download links, replace files and remove sources.
-- **Streaming summaries and chat:** read responses as they arrive, stop generation, and ask follow-up questions about the selected PDF.
+- **Document sources:** upload text-based PDFs, DOCX and UTF-8 TXT files, or paste text; select between documents, open authorised temporary download links, replace files and remove sources.
+- **Streaming summaries and chat:** read responses as they arrive, stop generation, and ask follow-up questions about the selected source.
 - **Reusable study results:** summaries, flashcards and quizzes are saved in PostgreSQL. Reopening a valid saved result avoids another model-generation call.
 - **Flashcards and quizzes:** flip cards to reveal answers; complete a ten-question quiz with hints, explanations and a final score.
 - **Public discovery:** browse 18 curated source listings across six categories, with filters, six-item pagination, original links and attribution.
 - **Responsive study interface:** collapsible navigation, mobile source switching, an internally scrolling conversation and a composer that stays visible.
+- **Private notes:** save, edit, pin and colour source-specific notes in an on-demand drawer.
+- **Persistent conversations:** restore chat after refresh, browse earlier source versions, load older messages and delete saved conversations.
 - **Access control:** JWT authentication, server-side workspace permissions, read-only public metadata responses and cross-account regression tests.
 
-The current AI workflow supports uploaded PDFs. Public catalogue links are discovery listings; article extraction, public AI summaries and copying public workspaces into private accounts are upcoming features. Notes, DOCX/text ingestion, YouTube transcripts, collections and persistent chat history are also on the roadmap.
+The current AI workflow supports PDF, DOCX and plain-text sources. Public catalogue links remain discovery listings; URL extraction, public AI summaries, private copies, YouTube transcripts and collections are upcoming features.
+
+For migration steps and acceptance checks for notes, document inputs and saved chat, see [study features](docs/STUDY_FEATURES.md).
 
 ## Product screens
 
@@ -33,15 +37,15 @@ Switch sources, review a saved summary and ask questions from the same workspace
 
 ## AI workflow
 
-1. A user uploads a PDF to an authorised private workspace.
-2. The backend validates the file, extracts readable text and stores the original in S3.
+1. A user uploads a supported document or pastes text to an authorised private workspace.
+2. The backend validates the file, extracts readable text and stores uploaded originals in S3. Pasted text is stored in PostgreSQL.
 3. An AI request checks workspace permission before reading the source, returning a saved result or contacting Claude.
 4. Summary and chat responses stream to the frontend using server-sent events over HTTP. Flashcards and quizzes return validated structured data.
 5. Completed study results are stored with a key derived from source text, action, model and prompt version. Replacing the document invalidates its saved results.
 
 Concurrent requests for the same study result share a generation within one backend process. Cancelled, incomplete and invalid structured outputs are not saved as completed results.
 
-Chat uses bounded recent conversation context within the current page session. The implementation sends selected-document text directly to the model; it does not use a vector database or claim a retrieval-augmented generation pipeline.
+Chat history is stored per user, source and source version. Follow-up prompts use a bounded selection of completed turns loaded from PostgreSQL; client-supplied history is not trusted. Notes are not automatically sent to Claude. The implementation sends selected-document text directly to the model; it does not use a vector database or claim a retrieval-augmented generation pipeline.
 
 ## Architecture
 
@@ -49,7 +53,7 @@ Chat uses bounded recent conversation context within the current page session. T
 flowchart TD
   UI["Angular frontend"] -->|"JWT-authenticated HTTP requests"| API["NestJS API"]
   API -->|"Membership, source text and study cache"| DB[("PostgreSQL / Prisma")]
-  API -->|"Original PDFs and temporary download links"| S3["Private AWS S3 storage"]
+  API -->|"Uploaded originals and temporary download links"| S3["Private AWS S3 storage"]
   API -->|"Authorised document context"| AI["Anthropic Claude"]
   AI -->|"Generated text and structured study sets"| API
   API -->|"Streaming responses and JSON"| UI
@@ -60,7 +64,7 @@ flowchart TD
 | Frontend | Angular standalone components, TypeScript, signals, RxJS, responsive CSS and Markdown rendering |
 | API | NestJS modules, DTO validation, Passport/JWT and explicit workspace permission checks |
 | Database | PostgreSQL with Prisma schema and checked-in migrations |
-| Documents | PDF.js text extraction and private S3 object storage |
+| Documents | PDF.js, bounded DOCX/XML extraction, UTF-8 text and private S3 object storage |
 | AI | Anthropic TypeScript SDK, action-specific prompts, streaming, structured-output validation and versioned result caching |
 | Delivery | Local Docker Compose configuration and GitHub Actions for builds, tests, migrations and container builds |
 
@@ -134,12 +138,11 @@ For the local end-to-end checklist, see [manual acceptance checks](docs/MANUAL_A
 
 ## Scope and next steps
 
-PDF uploads are limited to 5 MB, 100 pages and 120,000 extracted characters. Scanned documents without readable text need OCR, which is not currently included. AI answers can be incorrect and should be checked against the source.
+Files are limited to 5 MB and sources to 120,000 extracted characters; PDFs additionally support up to 100 pages. DOCX extraction covers body paragraphs and tables, with bounded archive expansion. TXT files must use UTF-8. Legacy DOC, macros and OCR are not supported. Scanned documents without readable text need OCR, which is not currently included. AI answers can be incorrect and should be checked against the source.
 
 Next increments:
 
-- DOCX, TXT, pasted text and safe public-URL extraction.
-- Private per-source notes and persistent conversation history.
+- Safe public-URL extraction with readable text snapshots.
 - Saved public summary previews and independent private workspace copies.
 - Collections, source citations and grounded-answer evaluation.
 - Chunking and retrieval when larger documents and multi-source questions require them.
@@ -150,7 +153,7 @@ The application currently runs locally; a hosted deployment is not included in t
 
 The application includes privacy and credits pages. Third-party photo and font attribution is recorded in [`THIRD_PARTY_ASSETS.json`](frontend/ai-frontend/src/assets/THIRD_PARTY_ASSETS.json), [photo attribution](frontend/ai-frontend/src/assets/photos/ATTRIBUTION.md) and the bundled font licence. The landing artwork and study illustrations are AI-generated; product screenshots show the running interface.
 
-Uploaded PDFs and AI processing may contain personal or copyrighted information. Use material you are authorised to process. Public source listings link to the original publishers and preserve their attribution; they do not imply that arbitrary web content can be republished.
+Uploaded documents, notes, conversations and AI processing may contain personal or copyrighted information. Use material you are authorised to process. Public source listings link to the original publishers and preserve their attribution; they do not imply that arbitrary web content can be republished.
 
 ## Author
 

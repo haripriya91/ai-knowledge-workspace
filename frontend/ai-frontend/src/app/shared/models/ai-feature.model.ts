@@ -5,6 +5,9 @@ export type AiAction = 'summary' | 'qna' | 'flashcards' | 'quiz' | 'chat';
 export interface ChatMessage {
   role: 'user' | 'assistant';
   text: string;
+  status?: string;
+  id?: string;
+  turn?: number;
 }
 
 export interface AiRequest {

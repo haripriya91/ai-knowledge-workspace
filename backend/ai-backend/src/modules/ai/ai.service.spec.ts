@@ -38,6 +38,7 @@ function setup(raw = 'Generated summary', truncated = false) {
     db as any,
     {} as any,
     new WorkspaceAccessService(db as any),
+    {} as any,
   );
   const stream = jest.fn(
     (_params: unknown, options: { signal: AbortSignal }) => ({

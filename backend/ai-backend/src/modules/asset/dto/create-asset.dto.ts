@@ -3,31 +3,16 @@ import {
   IsNotEmpty,
   IsIn,
   IsOptional,
-  IsBoolean,
+  MaxLength,
 } from 'class-validator';
-
 export class CreateAssetDto {
-  @IsString()
-  @IsNotEmpty()
-  name!: string;
+  @IsString() @IsNotEmpty() @MaxLength(120) name!: string;
+  @IsString() @IsNotEmpty() workspaceId!: string;
+  @IsIn(['pdf', 'docx', 'text']) type!: 'pdf' | 'docx' | 'text';
+  @IsOptional() @IsString() @MaxLength(120000) text?: string;
+}
 
-  @IsString()
-  @IsNotEmpty()
-  workspaceId!: string;
-
-  @IsString()
-  @IsIn(['url', 'pdf'])
-  type!: 'url' | 'pdf';
-
-  @IsOptional()
-  @IsString()
-  url?: string;
-
-  @IsOptional()
-  @IsString()
-  filePath?: string;
-
-  @IsOptional()
-  @IsBoolean()
-  isPublic?: boolean;
+export class TextSourceDto {
+  @IsString() @IsNotEmpty() @MaxLength(120) name!: string;
+  @IsString() @MaxLength(120000) text!: string;
 }

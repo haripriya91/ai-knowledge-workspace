@@ -1,3 +1,4 @@
+import { TextExtractorService } from './text-extractor.service';
 import { WorkspaceAccessService } from '../../common/access/workspace-access.service';
 import { AssetService } from './asset.service';
 const file = {
@@ -18,14 +19,12 @@ describe('PDF source lifecycle', () => {
       },
       asset: {
         create: jest.fn(),
-        findUnique: jest
-          .fn()
-          .mockResolvedValue({
-            id: 'a',
-            userId: 'u',
-            workspaceId: 'w',
-            filePath: 'old',
-          }),
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'a',
+          userId: 'u',
+          workspaceId: 'w',
+          filePath: 'old',
+        }),
         update: jest.fn().mockResolvedValue({ id: 'a' }),
         delete: jest.fn(),
       },
@@ -38,7 +37,7 @@ describe('PDF source lifecycle', () => {
     service = new AssetService(
       db,
       storage,
-      pdf,
+      new TextExtractorService(pdf),
       new WorkspaceAccessService(db),
     );
   });
@@ -49,7 +48,7 @@ describe('PDF source lifecycle', () => {
         { workspaceId: 'w', name: 'Bad', type: 'pdf' },
         { ...file, buffer: Buffer.from('not pdf') },
       ),
-    ).rejects.toThrow('valid PDF');
+    ).rejects.toThrow('Unsupported file');
     expect(storage.uploadFile).not.toHaveBeenCalled();
   });
   it('cleans the newly uploaded object if DB creation fails', async () => {

@@ -1,5 +1,8 @@
+import { StudyDataService } from '../../features/workspace/study-data.service';
+import { SourceNotesComponent } from '../../features/workspace/components/source-notes/source-notes.component';
 import {
   Component,
+  HostListener,
   DestroyRef,
   ElementRef,
   ViewChild,
@@ -28,7 +31,12 @@ import {
 type StudyScreen = 'chat' | 'flashcards' | 'quiz';
 @Component({
   selector: 'app-workspace-details',
-  imports: [WorkspaceSourcesComponent, MarkdownComponent, RouterLink],
+  imports: [
+    WorkspaceSourcesComponent,
+    MarkdownComponent,
+    RouterLink,
+    SourceNotesComponent,
+  ],
   templateUrl: './workspace-details.component.html',
   styleUrl: './workspace-details.component.css',
 })
@@ -38,6 +46,7 @@ export class WorkspaceDetailsComponent implements OnDestroy {
   private router = inject(Router);
   private workspaceApi = inject(WorkspaceService);
   private ai = inject(AiService);
+  private studyData = inject(StudyDataService);
   public auth = inject(AuthService);
   public store = inject(WorkspaceStore);
   @ViewChild('workspaceActions') actionMenu?: ElementRef<HTMLDetailsElement>;
@@ -45,6 +54,43 @@ export class WorkspaceDetailsComponent implements OnDestroy {
   @ViewChild('sourcesToggle') sourcesToggle?: ElementRef<HTMLButtonElement>;
   @ViewChild('studyContent') studyContent?: ElementRef<HTMLElement>;
   @ViewChild('quizScore') quizScore?: ElementRef<HTMLElement>;
+  @ViewChild('studyPanel') studyPanel?: ElementRef<HTMLElement>;
+  @ViewChild('expandStudyButton') expandStudyButton?: ElementRef<HTMLButtonElement>;
+  studyExpanded = signal(false);
+  private hiddenSiblings: HTMLElement[] = [];
+  toggleStudyExpanded() {
+    if (this.studyExpanded()) { this.restoreStudy(); return; }
+    this.studyExpanded.set(true);
+    let branch = this.studyPanel?.nativeElement;
+    while (branch && branch !== document.body) {
+      for (const sibling of Array.from(branch.parentElement?.children || [])) {
+        if (sibling !== branch && sibling instanceof HTMLElement && !sibling.inert) {
+          sibling.inert = true;
+          this.hiddenSiblings.push(sibling);
+        }
+      }
+      branch = branch.parentElement || undefined;
+    }
+  }
+  restoreStudy() {
+    if (!this.studyExpanded()) return;
+    this.studyExpanded.set(false);
+    for (const element of this.hiddenSiblings) element.inert = false;
+    this.hiddenSiblings = [];
+    this.expandStudyButton?.nativeElement.focus();
+  }
+  @HostListener('document:keydown', ['$event'])
+  expandedStudyKey(event: KeyboardEvent) {
+    if (!this.studyExpanded() || document.querySelector('dialog[open]')) return;
+    if (event.key === 'Escape') { event.preventDefault(); this.restoreStudy(); }
+    if (event.key !== 'Tab') return;
+    const controls = Array.from(this.studyPanel?.nativeElement.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]',
+    ) || []).filter(element => element.getClientRects().length && !element.closest('[inert]'));
+    const first = controls[0], last = controls[controls.length - 1];
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+  }
   workspace: any = null;
   workspaceId = '';
   workspaceName = '';
@@ -60,12 +106,33 @@ export class WorkspaceDetailsComponent implements OnDestroy {
     { id: 'quiz', label: 'Quiz' },
   ];
   chatMessages = signal<ChatMessage[]>([]);
+  historyLoading = signal(false);
+  historyPending = signal(false);
+  historyError = signal('');
+  historyVersions = signal<number[]>([]);
+  chatVersion = signal(1);
+  hasOlderMessages = signal(false);
+  beforeTurn?: number;
+  private historyRequest?: Subscription;
+  private historyTimer?: ReturnType<typeof setTimeout>;
+  private historyPoll = 0;
+  get previousVersion() {
+    return (
+      this.chatVersion() !== (this.store.selectedAsset()?.contentVersion || 1)
+    );
+  }
+
   chatInput = signal('');
   streaming = signal(false);
   generating = signal(false);
   pendingAction = signal<AiAction | null>(null);
   busy = computed(
-    () => this.streaming() || this.generating() || this.store.loading(),
+    () =>
+      this.streaming() ||
+      this.generating() ||
+      this.store.loading() ||
+      this.historyLoading() ||
+      this.historyPending(),
   );
   summaryText = signal('');
   summaryReady = signal(false);
@@ -101,11 +168,13 @@ export class WorkspaceDetailsComponent implements OnDestroy {
     effect(() => {
       const asset = this.store.selectedAsset();
       const key = asset
-        ? `${asset.workspaceId}:${asset.id}:${asset.filePath}`
+        ? `${asset.workspaceId}:${asset.id}:${asset.filePath}:${asset.contentVersion || 1}`
         : '';
       if (key !== this.selectedKey) {
         this.selectedKey = key;
         this.resetStudy();
+        if (asset && !this.workspace?.isPublic && this.auth.isLoggedIn())
+          this.loadHistory(asset.contentVersion || 1);
       }
     });
     this.route.paramMap
@@ -145,7 +214,10 @@ export class WorkspaceDetailsComponent implements OnDestroy {
     );
   }
   ngOnDestroy() {
+    this.restoreStudy();
     this.stop();
+    this.historyRequest?.unsubscribe();
+    clearTimeout(this.historyTimer);
     this.store.clear();
   }
   stop() {
@@ -157,14 +229,29 @@ export class WorkspaceDetailsComponent implements OnDestroy {
     this.pendingAction.set(null);
   }
   stopResponse() {
+    const wasChat = this.pendingAction() === 'chat';
     this.stop();
+    if (wasChat) {
+      this.historyLoading.set(true);
+      this.historyTimer = setTimeout(() => this.loadHistory(), 250);
+    }
     this.statusMessage.set(
-      'Response stopped. Partial text has not been saved as a summary.',
+      wasChat
+        ? 'Response stopped. Received chat text is retained as incomplete.'
+        : 'Response stopped. Partial text has not been saved as a summary.',
     );
     if (!this.summaryReady()) this.summaryText.set('');
   }
   resetStudy() {
     this.stop();
+    this.historyRequest?.unsubscribe();
+    clearTimeout(this.historyTimer);
+    this.historyPoll = 0;
+    this.historyLoading.set(false);
+    this.historyPending.set(false);
+    this.historyError.set('');
+    this.historyVersions.set([]);
+    this.hasOlderMessages.set(false);
     this.chatMessages.set([]);
     this.chatInput.set('');
     this.flashCards.set([]);
@@ -184,14 +271,84 @@ export class WorkspaceDetailsComponent implements OnDestroy {
     this.studyMeta.set({});
     this.statusMessage.set('');
   }
+  loadHistory(version?: number, older = false) {
+    const asset = this.store.selectedAsset();
+    if (!asset || this.workspace?.isPublic) return;
+    const selected = version ?? this.chatVersion();
+    this.historyRequest?.unsubscribe();
+    clearTimeout(this.historyTimer);
+    this.historyLoading.set(true);
+    this.historyError.set('');
+    this.historyRequest = this.studyData
+      .chat(asset.id, selected, older ? this.beforeTurn : undefined)
+      .subscribe({
+        next: (page) => {
+          if (this.store.selectedAsset()?.id !== asset.id) return;
+          this.chatVersion.set(page.sourceVersion);
+          this.historyVersions.set(
+            [...new Set([page.currentVersion, ...page.versions])].sort(
+              (a, b) => b - a,
+            ),
+          );
+          this.chatMessages.set(
+            older ? [...page.messages, ...this.chatMessages()] : page.messages,
+          );
+          this.hasOlderMessages.set(page.hasMore);
+          this.beforeTurn = page.beforeTurn;
+          this.historyLoading.set(false);
+          const pending = page.messages.some((m) => m.status === 'pending');
+          this.historyPending.set(pending);
+          if (!pending) this.historyPoll = 0;
+          if (pending && this.historyPoll++ < 60)
+            this.historyTimer = setTimeout(() => this.loadHistory(), 2000);
+        },
+        error: (err) => {
+          this.historyLoading.set(false);
+          this.historyPending.set(false);
+          this.historyError.set(
+            err.error?.message ||
+              'Could not restore chat. Retry before sending a message.',
+          );
+        },
+      });
+  }
   clearChat() {
-    if (!this.busy()) {
-      this.chatMessages.set([]);
-      this.toolErrors.update((value) => ({ ...value, chat: '' }));
-      this.statusMessage.set(
-        'Chat cleared. Your saved summary is still available.',
-      );
-    }
+    const asset = this.store.selectedAsset();
+    if (
+      !asset ||
+      this.streaming() ||
+      this.generating() ||
+      this.historyLoading() ||
+      !confirm(
+        'Delete the saved chat for this source version? Notes and study results will remain.',
+      )
+    )
+      return;
+    this.historyLoading.set(true);
+    this.historyError.set('');
+    this.historyRequest?.unsubscribe();
+    clearTimeout(this.historyTimer);
+    this.historyRequest = this.studyData
+      .clearChat(asset.id, this.chatVersion())
+      .subscribe({
+        next: () => {
+          this.historyLoading.set(false);
+          this.historyPending.set(false);
+          this.chatMessages.set([]);
+          this.hasOlderMessages.set(false);
+          this.toolErrors.update((v) => ({ ...v, chat: '' }));
+          this.statusMessage.set(
+            'Saved chat deleted. Notes and study results remain available.',
+          );
+        },
+        error: (err) => {
+          this.historyLoading.set(false);
+          this.historyPending.set(false);
+          this.historyError.set(
+            err.error?.message || 'Could not delete saved chat.',
+          );
+        },
+      });
   }
   selectScreen(screen: StudyScreen) {
     this.screen.set(screen);
@@ -278,7 +435,13 @@ export class WorkspaceDetailsComponent implements OnDestroy {
   }
   sendMessage() {
     const question = this.chatInput().trim();
-    if (question && !this.busy() && this.auth.isLoggedIn()) {
+    if (
+      question &&
+      !this.busy() &&
+      !this.previousVersion &&
+      !this.historyError() &&
+      this.auth.isLoggedIn()
+    ) {
       this.chatInput.set('');
       void this.runStream('chat', question);
     }
@@ -290,7 +453,7 @@ export class WorkspaceDetailsComponent implements OnDestroy {
     if (action === 'summary' && this.summaryReady()) {
       this.summaryVisible.set(true);
       this.statusMessage.set(
-        'Showing the summary already loaded for this PDF.',
+        'Showing the summary already loaded for this source.',
       );
       return;
     }
@@ -303,7 +466,7 @@ export class WorkspaceDetailsComponent implements OnDestroy {
     this.pendingAction.set(action);
     this.statusMessage.set(
       action === 'summary'
-        ? 'Loading the PDF summary…'
+        ? 'Loading the source summary…'
         : 'Generating an answer…',
     );
     let index = -1;
@@ -316,7 +479,7 @@ export class WorkspaceDetailsComponent implements OnDestroy {
       this.chatMessages.update((list) => [
         ...list,
         { role: 'user', text: question! },
-        { role: 'assistant', text: '' },
+        { role: 'assistant', text: '', status: 'pending' },
       ]);
     }
     const controller = new AbortController();
@@ -347,6 +510,12 @@ export class WorkspaceDetailsComponent implements OnDestroy {
       );
       if (controller.signal.aborted) return;
       if (action === 'summary') this.summaryReady.set(true);
+      else
+        this.chatMessages.update((list) =>
+          list.map((item, i) =>
+            i === index ? { ...item, status: 'complete' } : item,
+          ),
+        );
       this.statusMessage.set(
         action === 'summary'
           ? this.summaryMeta()?.source === 'cache'
@@ -371,6 +540,8 @@ export class WorkspaceDetailsComponent implements OnDestroy {
         this.streaming.set(false);
         this.pendingAction.set(null);
         this.controller = undefined;
+        if (action === 'chat' && this.store.selectedAsset()?.id === asset.id)
+          this.loadHistory();
       }
     }
   }

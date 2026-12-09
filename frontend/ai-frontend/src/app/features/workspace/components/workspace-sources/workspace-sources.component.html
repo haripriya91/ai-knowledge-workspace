@@ -1,4 +1,4 @@
-<section class="source-list" aria-label="Document sources">
+<section #sourceList class="source-list" aria-label="Document sources">
   <div class="source-list-heading">
     <h2>
       Sources <span>{{ assets.length }}</span>
@@ -9,7 +9,7 @@
         [disabled]="busy"
         (click)="error = ''; showUploadModal = true"
       >
-        + Add PDF
+        + Add source
       </button>
     }
   </div>
@@ -21,7 +21,11 @@
   }
   @if (!loading && !assets.length) {
     <p class="subtle source-empty">
-      {{ auth.isLoggedIn() && !isPublicWorkspace ? 'Your reading starts here. Add a PDF to begin.' : 'No PDFs have been shared in this workspace yet.' }}
+      {{
+        auth.isLoggedIn() && !isPublicWorkspace
+          ? "Your reading starts here. Add a document or paste text to begin."
+          : "No sources have been shared in this workspace yet."
+      }}
     </p>
   }
   @for (asset of assets; track asset.id) {
@@ -34,43 +38,51 @@
         [attr.aria-pressed]="store.selectedAsset()?.id === asset.id"
         (click)="selectSource(asset)"
       >
-        <span class="pdf-icon" aria-hidden="true">PDF</span
+        <span class="pdf-icon" aria-hidden="true">{{ asset.type === "text" ? "TXT" : asset.type.toUpperCase() }}</span
         ><span class="source-copy"
           ><strong>{{ asset.name }}</strong
           ><span
-            >PDF{{
+            >{{ asset.type === "text" ? "TXT" : asset.type.toUpperCase()
+            }}{{
               store.selectedAsset()?.id === asset.id ? " · Selected" : ""
             }}</span
           ></span
         >
       </button>
       @if (!isPublicWorkspace) {
-      <details class="source-actions">
-        <summary [attr.aria-label]="'Actions for ' + asset.name">•••</summary>
-        <div>
-          @if (asset.fileUrl) {
-            <a [href]="asset.fileUrl" target="_blank" rel="noopener noreferrer"
-              >Open PDF <span class="sr-only">in a new tab</span></a
-            >
-          }
-          @if (asset.userId === auth.user()?.id) {
-            <label class="replace-action"
-              >Replace PDF<input
-                type="file"
-                accept=".pdf,application/pdf"
-                [disabled]="busy"
-                (change)="replaceAsset(asset, $event)"
-                [attr.aria-label]="'Replace ' + asset.name" /></label
-            ><button
-              class="danger"
-              [disabled]="busy"
-              (click)="deleteAsset(asset)"
-            >
-              Delete source
+        <details class="source-actions">
+          <summary [attr.aria-label]="'Actions for ' + asset.name">•••</summary>
+          <div>
+            <button (click)="viewText(asset)" [disabled]="busy">
+              View source text
             </button>
-          }
-        </div>
-      </details>
+            @if (asset.fileUrl) {
+              <a
+                [href]="asset.fileUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                >{{ asset.type === "pdf" ? "Open PDF" : "Download source" }}
+                <span class="sr-only">in a new tab</span></a
+              >
+            }
+            @if (asset.userId === auth.user()?.id) {
+              <label class="replace-action"
+                >Replace file<input
+                  type="file"
+                  accept=".pdf,.docx,.txt"
+                  [disabled]="busy"
+                  (change)="replaceAsset(asset, $event)"
+                  [attr.aria-label]="'Replace ' + asset.name" /></label
+              ><button
+                class="danger"
+                [disabled]="busy"
+                (click)="deleteAsset(asset)"
+              >
+                Delete source
+              </button>
+            }
+          </div>
+        </details>
       }
     </article>
   }
@@ -86,3 +98,48 @@
     />
   }
 </section>
+
+<dialog
+  #textDialog
+  class="source-text-dialog"
+  aria-labelledby="source-text-title"
+  (cancel)="closeText($event)"
+>
+  <h2 id="source-text-title">{{ previewAsset?.name }}</h2>
+  @if (error) {
+    <p role="alert" class="notice error">{{ error }}</p>
+  }
+  <label
+    >Source text<textarea
+      rows="12"
+      maxlength="120000"
+      [value]="previewText"
+      (input)="previewText = $any($event.target).value"
+      [readOnly]="
+        previewAsset?.type !== 'text' ||
+        previewAsset?.userId !== auth.user()?.id
+      "
+      [disabled]="busy"
+    ></textarea>
+  </label>
+  @if (
+    previewAsset?.type === "text" && previewAsset?.userId === auth.user()?.id
+  ) {
+    <p class="subtle">
+      Saving starts a new source version. Earlier chats stay in their own
+      version; notes remain attached.
+    </p>
+    <button
+      class="button primary"
+      [disabled]="
+        busy || !previewText.trim() || previewText === previewOriginal
+      "
+      (click)="saveText()"
+    >
+      Save source text
+    </button>
+  }
+  <button class="button secondary" [disabled]="busy" (click)="closeText()">
+    Close
+  </button>
+</dialog>

@@ -5,12 +5,17 @@ import {
   EventEmitter,
   OnChanges,
   OnDestroy,
+  ViewChild,
+  ElementRef,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { AssetService } from '../../asset.service';
 import { WorkspaceStore } from '../../workspace.store';
 import { AuthService } from '../../../auth/auth.service';
-import { UploadSourceComponent } from '../upload-source/upload-source.component';
+import {
+  SourceInput,
+  UploadSourceComponent,
+} from '../upload-source/upload-source.component';
 import { Asset } from '../../../../shared/models/asset.model';
 @Component({
   selector: 'app-workspace-sources',
@@ -21,11 +26,17 @@ import { Asset } from '../../../../shared/models/asset.model';
 export class WorkspaceSourcesComponent implements OnChanges, OnDestroy {
   @Output() sourceSelected = new EventEmitter<void>();
   selectSource(asset: Asset) {
+    this.closeMenus();
     this.store.selectAsset(asset);
     this.sourceSelected.emit();
   }
   @Input() workspaceId = '';
   @Input() isPublicWorkspace = false;
+  @ViewChild('sourceList') sourceList?: ElementRef<HTMLElement>;
+  @ViewChild('textDialog') textDialog?: ElementRef<HTMLDialogElement>;
+  previewAsset: Asset | null = null;
+  previewText = '';
+  previewOriginal = '';
   assets: Asset[] = [];
   loading = false;
   busy = false;
@@ -50,8 +61,9 @@ export class WorkspaceSourcesComponent implements OnChanges, OnDestroy {
   ngOnDestroy() {
     this.requests.unsubscribe();
   }
-  loadAssets() {
+  loadAssets(selectId?: string) {
     if (!this.workspaceId) return;
+    this.closeMenus();
     this.loading = true;
     this.store.setLoading(true);
     this.error = '';
@@ -63,6 +75,8 @@ export class WorkspaceSourcesComponent implements OnChanges, OnDestroy {
         next: (data: Asset[]) => {
           this.assets = data;
           this.store.setAssets(data);
+          const selected = data.find((asset) => asset.id === selectId);
+          if (selected) this.store.selectAsset(selected);
           this.loading = false;
           this.store.setLoading(false);
         },
@@ -74,27 +88,33 @@ export class WorkspaceSourcesComponent implements OnChanges, OnDestroy {
       }),
     );
   }
-  uploadFile(data: { file: File; name?: string }) {
+  uploadFile(data: SourceInput) {
     if (this.busy) return;
     const form = new FormData();
     form.append('workspaceId', this.workspaceId);
-    form.append('type', 'pdf');
-    form.append('name', data.name || data.file.name);
-    form.append('file', data.file);
+    const extension = data.file?.name.toLowerCase().split('.').pop();
+    form.append(
+      'type',
+      data.file ? (extension === 'txt' ? 'text' : extension!) : 'text',
+    );
+    form.append('name', data.name);
+    if (data.file) form.append('file', data.file);
+    else form.append('text', data.text || '');
     this.busy = true;
     this.store.setLoading(true);
     this.error = '';
     this.requests.add(
       this.api.createAsset(form).subscribe({
-        next: () => {
+        next: (created) => {
           this.busy = false;
           this.store.setLoading(false);
           this.showUploadModal = false;
-          this.loadAssets();
+          this.loadAssets(created.id);
         },
         error: (err) => {
           this.error =
-            err.error?.message || 'PDF upload failed. Check S3 configuration.';
+            err.error?.message ||
+            'Could not add this source. Check the file and storage configuration.';
           this.busy = false;
           this.store.setLoading(false);
         },
@@ -102,7 +122,11 @@ export class WorkspaceSourcesComponent implements OnChanges, OnDestroy {
     );
   }
   deleteAsset(asset: Asset) {
-    if (this.busy || !confirm(`Delete "${asset.name}"?`)) return;
+    if (
+      this.busy ||
+      !confirm(`Delete "${asset.name}" and its notes and saved chats?`)
+    )
+      return;
     this.busy = true;
     this.store.setLoading(true);
     this.error = '';
@@ -127,11 +151,8 @@ export class WorkspaceSourcesComponent implements OnChanges, OnDestroy {
     const file = input.files?.[0];
     input.value = '';
     if (!file || this.busy) return;
-    if (
-      !file.name.toLowerCase().endsWith('.pdf') ||
-      file.size > 5 * 1024 * 1024
-    ) {
-      this.error = 'Choose a PDF up to 5 MB.';
+    if (!/\.(pdf|docx|txt)$/i.test(file.name) || file.size > 5 * 1024 * 1024) {
+      this.error = 'Choose a PDF, DOCX or TXT file up to 5 MB.';
       return;
     }
     this.busy = true;
@@ -153,5 +174,64 @@ export class WorkspaceSourcesComponent implements OnChanges, OnDestroy {
         },
       }),
     );
+  }
+  closeMenus() {
+    this.sourceList?.nativeElement
+      .querySelectorAll<HTMLDetailsElement>('.source-actions[open]')
+      .forEach((menu) => (menu.open = false));
+  }
+  viewText(asset: Asset) {
+    this.closeMenus();
+    this.error = '';
+    this.busy = true;
+    this.requests.add(
+      this.api.text(asset.id).subscribe({
+        next: (result) => {
+          this.busy = false;
+          this.previewAsset = asset;
+          this.previewText = result.text;
+          this.previewOriginal = result.text;
+          this.textDialog?.nativeElement.showModal();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.error = err.error?.message || 'Could not load source text.';
+        },
+      }),
+    );
+  }
+  saveText() {
+    if (!this.previewAsset || this.busy || !this.previewText.trim()) return;
+    this.busy = true;
+    this.requests.add(
+      this.api
+        .updateText(
+          this.previewAsset.id,
+          this.previewAsset.name,
+          this.previewText,
+        )
+        .subscribe({
+          next: () => {
+            this.busy = false;
+            this.textDialog?.nativeElement.close();
+            this.loadAssets();
+          },
+          error: (err) => {
+            this.busy = false;
+            this.error = err.error?.message || 'Could not save text.';
+          },
+        }),
+    );
+  }
+  closeText(event?: Event) {
+    event?.preventDefault();
+    if (this.busy) return;
+    if (
+      this.previewText !== this.previewOriginal &&
+      !confirm('Discard unsaved source changes?')
+    )
+      return;
+    this.textDialog?.nativeElement.close();
+    this.previewAsset = null;
   }
 }

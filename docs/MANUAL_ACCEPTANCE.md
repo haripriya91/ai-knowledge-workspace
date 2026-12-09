@@ -1,5 +1,7 @@
 # Manual acceptance checks
 
+For the document-input, notes and persistent-chat workflows and required migration, also follow [study features](STUDY_FEATURES.md).
+
 Run these checks locally before committing. Use disposable documents and dedicated test workspaces. Do not share API keys, JWTs, passwords or original private documents in logs or screenshots.
 
 ## Start with the updated code

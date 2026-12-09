@@ -34,4 +34,13 @@ export class WorkspaceAccessService {
       );
     return membership;
   }
+  async requireSource(userId: string, assetId: string, write = false) {
+    const asset = await this.prisma.asset.findUnique({
+      where: { id: assetId },
+      select: { id: true, workspaceId: true, contentVersion: true },
+    });
+    if (!asset) throw new NotFoundException('Source not found');
+    await this.requirePrivate(userId, asset.workspaceId, write);
+    return asset;
+  }
 }

@@ -1,0 +1,133 @@
+:host {
+  display: block;
+  flex-shrink: 0;
+}
+.notes-toggle {
+  margin: 4px 8px;
+  white-space: nowrap;
+}
+.notes-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: min(400px, 100vw);
+  max-width: 100vw;
+  border: 0;
+  border-left: 1px solid var(--line);
+  padding: 20px;
+  color: var(--ink);
+  overflow-y: auto;
+  background: white;
+}
+.notes-drawer::backdrop {
+  background: #172f4240;
+}
+.notes-drawer header {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.notes-drawer h2 {
+  font-size: 1.3rem;
+  margin: 0;
+}
+.notes-drawer header p {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  margin: 4px 0;
+}
+.note-list {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0;
+}
+.source-note {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff8e9;
+  overflow-wrap: anywhere;
+}
+.source-note[data-color="lavender"] {
+  background: #f1edfc;
+}
+.source-note[data-color="mint"] {
+  background: #edf6ed;
+}
+.source-note[data-color="peach"] {
+  background: #fff0e8;
+}
+.source-note[data-color="blue"] {
+  background: #eaf5fc;
+}
+.source-note h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.note-body {
+  white-space: pre-wrap;
+  margin: 8px 0;
+}
+.source-note small {
+  color: var(--muted);
+}
+.source-note > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.note-editor {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  display: grid;
+  gap: 12px;
+}
+.note-editor h3 {
+  margin: 0;
+}
+.note-editor label {
+  display: grid;
+  gap: 4px;
+}
+.note-editor textarea,
+.note-editor input,
+.note-editor select {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #aebcc6;
+  border-radius: 8px;
+}
+.note-options {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.note-editor .pin {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pin input {
+  width: auto;
+}
+.editor-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.note-editor small {
+  color: var(--muted);
+}
+@media (max-width: 600px) {
+  .notes-toggle {
+    font-size: 0.8rem;
+    margin: 2px 6px;
+    padding: 8px;
+  }
+  .notes-drawer {
+    padding: 16px;
+  }
+}

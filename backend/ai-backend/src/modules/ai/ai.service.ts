@@ -1,3 +1,5 @@
+import { ChatHistoryService } from '../study-data/chat-history.service';
+import { ConflictException } from '@nestjs/common';
 import {
   Injectable,
   BadRequestException,
@@ -29,6 +31,7 @@ export class AiService {
     private readonly prisma: PrismaService,
     private readonly pdf: PdfExtractorService,
     private readonly access: WorkspaceAccessService,
+    private readonly history: ChatHistoryService,
   ) {}
   private client() {
     if (!process.env.CLAUDE_API_KEY)
@@ -56,10 +59,10 @@ export class AiService {
       throw new BadRequestException(
         'Select a source from the current workspace.',
       );
-    if (asset.type !== 'pdf')
-      throw new BadRequestException('Only PDF sources are supported.');
+    if (!['pdf', 'docx', 'text'].includes(asset.type))
+      throw new BadRequestException('Use a PDF, DOCX or text source.');
     let content = asset.extractedText;
-    if (!content && asset.filePath) {
+    if (!content && asset.filePath && asset.type === 'pdf') {
       content = await this.pdf.extract(asset.filePath);
       await this.prisma.asset.update({
         where: { id: asset.id },
@@ -68,11 +71,11 @@ export class AiService {
     }
     if (!content?.trim())
       throw new BadRequestException(
-        'This source has no readable text. Replace it with a text-based PDF.',
+        'This source has no readable text. Replace it with a readable document.',
       );
     if (content.length > 120000)
       throw new BadRequestException(
-        'This document is too long. Use a shorter PDF.',
+        'This document is too long. Use a shorter source.',
       );
     return { asset, content };
   }
@@ -236,6 +239,58 @@ export class AiService {
       },
     };
   }
+  private async runChat(
+    userId: string,
+    dto: AiRequestDto,
+    asset: Asset,
+    content: string,
+    onChunk: (text: string) => void,
+    signal: AbortSignal,
+    onMeta?: (meta: AiMetadata) => void,
+  ) {
+    const turn = await this.history.begin(
+      userId,
+      asset.id,
+      asset.contentVersion,
+      dto.question!.trim(),
+      dto.requestId || randomUUID(),
+    );
+    const job = {
+      controller: new AbortController(),
+      listeners: new Set([onChunk]),
+      text: '',
+    } as unknown as Job;
+    const abort = () => job.controller.abort();
+    signal.addEventListener('abort', abort, { once: true });
+    if (signal.aborted) abort();
+    const model = this.model();
+    onMeta?.({ source: 'generated', model });
+    try {
+      const result = await this.generate(
+        { ...dto, history: turn.history as AiRequestDto['history'] },
+        asset,
+        content,
+        '',
+        model,
+        job,
+      );
+      if (!(await this.history.finish(turn, job.text, 'complete')))
+        throw new ConflictException(
+          'This conversation or source changed while answering. Reload chat.',
+        );
+      onMeta?.(result.meta!);
+      return result;
+    } catch (error) {
+      await this.history.finish(
+        turn,
+        job.text,
+        signal.aborted ? 'cancelled' : 'failed',
+      );
+      throw error;
+    } finally {
+      signal.removeEventListener('abort', abort);
+    }
+  }
   private async run(
     userId: string,
     dto: AiRequestDto,
@@ -245,6 +300,11 @@ export class AiService {
   ): Promise<AiResult> {
     const { asset, content } = await this.loadContent(userId, dto);
     if (signal.aborted) throw new Error('Request cancelled');
+    if (dto.action === 'chat') {
+      if (!dto.question?.trim())
+        throw new BadRequestException('Enter a message.');
+      return this.runChat(userId, dto, asset, content, onChunk, signal, onMeta);
+    }
     const model = this.model();
     const key = studyCacheKey(dto.action, content, model);
     const cached = this.cached(asset, dto.action, key, model);

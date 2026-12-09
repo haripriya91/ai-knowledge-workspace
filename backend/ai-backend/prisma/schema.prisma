@@ -15,32 +15,34 @@ enum Role {
 }
 
 model User {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  password  String
-  name      String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  isActive          Boolean  @default(false)
-  activationToken   String?
-  resetToken        String?
-  resetTokenExpiry  DateTime?
-  workspaceUsers WorkspaceUser[]
-  collections    Collection[]
-  assets         Asset[]
+  id               String          @id @default(uuid())
+  email            String          @unique
+  password         String
+  name             String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  isActive         Boolean         @default(false)
+  activationToken  String?
+  resetToken       String?
+  resetTokenExpiry DateTime?
+  workspaceUsers   WorkspaceUser[]
+  collections      Collection[]
+  assets           Asset[]
+  notes            Note[]
+  conversations    Conversation[]
 
   @@map("users")
 }
 
 model Workspace {
-  id        String   @id @default(uuid())
-  name      String
-  description String?   
-  category    String?   
-  thumbnail   String?   
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  isPublic  Boolean  @default(false)
+  id             String          @id @default(uuid())
+  name           String
+  description    String?
+  category       String?
+  thumbnail      String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  isPublic       Boolean         @default(false)
   workspaceUsers WorkspaceUser[]
   collections    Collection[]
   assets         Asset[]
@@ -56,8 +58,8 @@ model WorkspaceUser {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  user        User      @relation(fields: [userId], references: [id])
-  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  user      User      @relation(fields: [userId], references: [id])
+  workspace Workspace @relation(fields: [workspaceId], references: [id])
 
   @@unique([userId, workspaceId])
   @@map("workspace_users")
@@ -71,35 +73,91 @@ model Collection {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  user        User      @relation(fields: [userId], references: [id])
-  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  user      User      @relation(fields: [userId], references: [id])
+  workspace Workspace @relation(fields: [workspaceId], references: [id])
 
   @@map("collections")
 }
 
 model Asset {
-  id          String   @id @default(uuid())
-  name        String
-  type        String   // pdf | url
-  url         String?  // for blogs
-  filePath    String?  // for S3
-  userId      String?
-  workspaceId String
-  isPublic    Boolean  @default(false) 
-  extractedText  String? @db.Text
-  summaryCacheKey String?
+  id                String         @id @default(uuid())
+  name              String
+  type              String // pdf | url
+  url               String? // for blogs
+  filePath          String? // for S3
+  userId            String?
+  workspaceId       String
+  isPublic          Boolean        @default(false)
+  extractedText     String?        @db.Text
+  contentVersion    Int            @default(1)
+  notes             Note[]
+  conversations     Conversation[]
+  summaryCacheKey   String?
   flashcardCacheKey String?
-  quizCacheKey String?
-  summaryCache String? @db.Text
-  summaryCachedAt DateTime?
-  flashcardCache   Json?
+  quizCacheKey      String?
+  summaryCache      String?        @db.Text
+  summaryCachedAt   DateTime?
+  flashcardCache    Json?
   flashcardCachedAt DateTime?
-  quizCache        Json?
-  quizCachedAt DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  user        User?      @relation(fields: [userId], references: [id])
-  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  quizCache         Json?
+  quizCachedAt      DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  user              User?          @relation(fields: [userId], references: [id])
+  workspace         Workspace      @relation(fields: [workspaceId], references: [id])
 
   @@map("assets")
+}
+
+model Note {
+  id            String   @id @default(uuid())
+  userId        String
+  assetId       String
+  title         String   @default("")
+  body          String   @db.Text
+  color         String   @default("cream")
+  pinned        Boolean  @default(false)
+  sourceVersion Int      @default(1)
+  revision      Int      @default(1)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  asset         Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([userId, assetId])
+  @@map("notes")
+}
+
+model Conversation {
+  id            String        @id @default(uuid())
+  userId        String
+  assetId       String
+  sourceVersion Int
+  generation    Int           @default(1)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  asset         Asset         @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  messages      ChatMessage[]
+
+  @@unique([userId, assetId, sourceVersion])
+  @@map("conversations")
+}
+
+model ChatMessage {
+  id             String       @id @default(uuid())
+  conversationId String
+  role           String
+  text           String       @db.Text
+  status         String       @default("complete")
+  requestId      String
+  turn           Int
+  generation     Int
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, requestId, role])
+  @@index([conversationId, createdAt, id])
+  @@map("chat_messages")
 }

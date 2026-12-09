@@ -5,7 +5,7 @@
     How AI Knowledge Workspace handles information in its local-development
     version.
   </p>
-  <p class="legal-meta">Last updated: 6 December 2026</p>
+  <p class="legal-meta">Last updated: 8 December 2026</p>
   <nav class="legal-nav" aria-label="Privacy contents">
     <a routerLink="/privacy" fragment="operator">Operator</a
     ><a routerLink="/privacy" fragment="information">Information we process</a
@@ -37,15 +37,21 @@
       </li>
       <li>
         <strong>Learning material:</strong> workspace titles, source names,
-        uploaded PDFs, extracted document text, and saved AI summaries,
-        flashcards and quizzes are processed to provide the study tools you
-        request.
+        uploaded PDF/DOCX/TXT files, pasted text, extracted document text, and
+        saved AI summaries, flashcards and quizzes are processed to provide the
+        study tools you request.
       </li>
       <li>
-        <strong>Conversations:</strong> questions and responses remain in the
-        current page session. Recent conversation turns can be included in
-        follow-up AI requests. Persistent chat-history storage is not
-        implemented.
+        <strong>Conversations:</strong> questions, responses and completion
+        status are saved in PostgreSQL for your account and source version.
+        Recent completed turns are included in follow-up AI requests. Cancelled
+        or failed partial responses can remain visible in your history but are
+        excluded from future AI context.
+      </li>
+      <li>
+        <strong>Notes:</strong> note titles, bodies, colours, pin state and
+        timestamps are saved privately for your account and source. Notes are
+        not automatically included in AI requests.
       </li>
       <li>
         <strong>Technical information:</strong> the local application and
@@ -75,15 +81,15 @@
     <h2>3. Where information goes</h2>
     <p>
       <strong>Local database:</strong> account records, workspace metadata,
-      extracted PDF text and saved study outputs are stored in the configured
-      PostgreSQL database. The current development setup runs PostgreSQL
-      locally.
+      extracted source text, personal notes, chat history and saved study
+      outputs are stored in the configured PostgreSQL database. The current
+      development setup runs PostgreSQL locally.
     </p>
     <p>
-      <strong>File storage:</strong> PDF upload uses the configured Amazon Web
+      <strong>File storage:</strong> File upload uses the configured Amazon Web
       Services S3 bucket. Running the application locally does not mean an
-      uploaded PDF stays on your computer. Storage access and location depend on
-      the AWS account and bucket configuration.
+      uploaded document stays on your computer. Storage access and location
+      depend on the AWS account and bucket configuration.
     </p>
     <p>
       <strong>AI processing:</strong> when you request AI assistance, extracted
@@ -152,10 +158,13 @@
       implemented by this application.
     </p>
     <p>
-      Conversation messages are held in page memory rather than saved as chat
-      history in the application database. External providers may retain request
-      data under their own applicable terms. For account deletion, data access
-      or backup-related questions, contact the operator.
+      Use Clear chat to delete saved messages for the selected source version. A minimal conversation record remains until its source or workspace is deleted. Earlier source-version conversations are retained separately
+      until cleared or their source/workspace is deleted. Notes can be edited
+      and deleted individually and are removed with their source. Changing a
+      source preserves its notes, labelled when they refer to an earlier
+      version. External providers may retain request data under their own
+      applicable terms. For account deletion, data access or backup-related
+      questions, contact the operator.
     </p>
   </section>
   <section id="rights">

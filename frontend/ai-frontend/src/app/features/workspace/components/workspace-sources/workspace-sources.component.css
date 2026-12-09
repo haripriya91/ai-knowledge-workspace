@@ -186,3 +186,27 @@
 .source-list-heading .button {
   font-size: 0.8rem;
 }
+
+.source-text-dialog {
+  margin: auto;
+  width: min(760px, calc(100vw - 32px));
+  max-height: 90dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 24px;
+  color: var(--ink);
+}
+.source-text-dialog::backdrop {
+  background: #172f4240;
+}
+.source-text-dialog textarea {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.source-text-dialog button {
+  margin: 12px 8px 0 0;
+}
