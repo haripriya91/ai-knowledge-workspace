@@ -39,7 +39,7 @@ export class HomeComponent {
     {
       label: 'Websites & blogs',
       kind: 'web',
-      status: 'Planned',
+      status: 'Available',
       copy: 'Learn from publicly accessible articles and pages.',
     },
     {

@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import {
   Body,
   Controller,
@@ -12,6 +13,7 @@ import { JwtAuthGuard } from '../auth/jwt.guard';
 import { AiRequestDto } from './dto/ai-request.dto';
 import { GetUser } from '../auth/get-user.decorator';
 import type { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
+@Throttle({ default: { limit: 12, ttl: 60000 } })
 @Controller('ai')
 export class AiController {
   constructor(private readonly aiService: AiService) {}

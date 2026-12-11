@@ -52,3 +52,26 @@ input:disabled {
 .sign-in-link a {
   text-decoration: underline;
 }
+
+.field-help,
+.field-error {
+  font-size: 0.85rem;
+  line-height: 1.5;
+  margin: 6px 0;
+}
+.field-help {
+  color: var(--muted);
+}
+.field-error,
+.registration-error {
+  color: #963a2d;
+}
+.registration-error {
+  padding: 12px;
+  border: 1px solid #d5a39b;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.button {
+  text-align: center;
+}

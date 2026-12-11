@@ -1,3 +1,4 @@
+import { DemoBudgetService } from './demo-budget.service';
 import { WorkspaceAccessService } from '../../common/access/workspace-access.service';
 import { AiService } from './ai.service';
 import { parseGeneratedArray } from './structured-results';
@@ -34,11 +35,20 @@ function setup(raw = 'Generated summary', truncated = false) {
       }),
     },
   };
+  const budget = {
+    model: () => 'claude-haiku-4-5',
+    enabled: jest.fn(),
+    inputLimit: () => 100000,
+    outputLimit: () => 3000,
+    reserve: jest.fn().mockResolvedValue({ id: 'usage' }),
+    finish: jest.fn(),
+  };
   const service = new AiService(
     db as any,
     {} as any,
     new WorkspaceAccessService(db as any),
     {} as any,
+    budget as any,
   );
   const stream = jest.fn(
     (_params: unknown, options: { signal: AbortSignal }) => ({
@@ -56,10 +66,13 @@ function setup(raw = 'Generated summary', truncated = false) {
       }),
     }),
   );
-  jest
-    .spyOn(service as any, 'client')
-    .mockReturnValue({ messages: { stream } });
-  return { service, db, asset, stream };
+  jest.spyOn(service as any, 'client').mockReturnValue({
+    messages: {
+      stream,
+      countTokens: jest.fn().mockResolvedValue({ input_tokens: 100 }),
+    },
+  });
+  return { service, db, asset, stream, budget };
 }
 describe('Study output contracts', () => {
   it('accepts a complete flashcard set wrapped in a JSON code fence', () => {
@@ -216,5 +229,126 @@ describe('AI source isolation', () => {
     );
     expect(db.asset.findUnique).not.toHaveBeenCalled();
     expect(stream).not.toHaveBeenCalled();
+  });
+});
+
+describe('URL token-aware context budget', () => {
+  const fullText = 'START ' + 'x'.repeat(160000) + ' END OF COMPLETE ARTICLE';
+  function urlSetup(tokens = 50000) {
+    const context = setup();
+    context.asset.type = 'url';
+    context.asset.extractedText = fullText;
+    const countTokens = jest.fn().mockResolvedValue({ input_tokens: tokens });
+    const create = jest.fn().mockResolvedValue({
+      stop_reason: 'end_turn',
+      content: [{ type: 'text', text: 'Complete article summary' }],
+    });
+    jest.spyOn(context.service as any, 'client').mockReturnValue({
+      messages: { countTokens, create, stream: context.stream },
+    });
+    return { ...context, countTokens, create };
+  }
+  it('counts the complete URL request before generation and preserves the end of the source', async () => {
+    const { service, stream, countTokens } = urlSetup();
+    await service.processAiRequest('u', dto);
+    const counted = countTokens.mock.calls[0][0];
+    const generated = stream.mock.calls[0][0] as any;
+    expect(counted.messages[0].content).toContain('END OF COMPLETE ARTICLE');
+    expect(counted.messages).toEqual(generated.messages);
+    expect(stream).toHaveBeenCalledTimes(1);
+  });
+  it('prepares public summaries from the full long article', async () => {
+    const { service, create, countTokens } = urlSetup();
+    const result = await service.preparePublicSummary(fullText);
+    expect(result.text).toBe('Complete article summary');
+    expect(create.mock.calls[0][0].messages[0].content).toContain(
+      'END OF COMPLETE ARTICLE',
+    );
+    expect(countTokens).toHaveBeenCalledTimes(1);
+  });
+  it('blocks over-budget URL input before stream or summary generation', async () => {
+    const { service, stream, create, db } = urlSetup(100001);
+    await expect(service.processAiRequest('u', dto)).rejects.toThrow(
+      'demo limit',
+    );
+    await expect(service.preparePublicSummary(fullText)).rejects.toThrow(
+      'demo limit',
+    );
+    expect(stream).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+    expect(db.asset.updateMany).not.toHaveBeenCalled();
+  });
+  it('fails closed if token estimation is unavailable or invalid', async () => {
+    const { service, countTokens, stream } = urlSetup();
+    countTokens.mockRejectedValueOnce(new Error('rate limit'));
+    await expect(service.processAiRequest('u', dto)).rejects.toThrow(
+      'token verification failed',
+    );
+    countTokens.mockResolvedValueOnce({ input_tokens: NaN });
+    await expect(service.processAiRequest('u', dto)).rejects.toThrow(
+      'invalid token count',
+    );
+    expect(stream).not.toHaveBeenCalled();
+  });
+  it('reuses compatible long-URL caches without another token-count or generation request', async () => {
+    const { service, asset, countTokens, stream } = urlSetup();
+    asset.summaryCache = 'Saved full article summary';
+    asset.summaryCacheKey = studyCacheKey(
+      'summary',
+      fullText,
+      process.env.CLAUDE_MODEL || 'claude-haiku-4-5',
+    );
+    const result = await service.processAiRequest('u', dto);
+    expect(result.data).toBe('Saved full article summary');
+    expect(countTokens).not.toHaveBeenCalled();
+    expect(stream).not.toHaveBeenCalled();
+  });
+  it('retains the existing document size limit', async () => {
+    const { service, asset, countTokens, stream } = urlSetup();
+    asset.type = 'pdf';
+    await expect(service.processAiRequest('u', dto)).rejects.toThrow(
+      'too long',
+    );
+    expect(countTokens).not.toHaveBeenCalled();
+    expect(stream).not.toHaveBeenCalled();
+  });
+});
+
+describe('AI generation budget coverage', () => {
+  it('denies generation before provider use when reservation fails', async () => {
+    const { service, stream, budget } = setup();
+    budget.reserve.mockRejectedValue(new Error('Demo AI limit reached'));
+    await expect(service.processAiRequest('u', dto)).rejects.toThrow(
+      'Demo AI limit',
+    );
+    expect(stream).not.toHaveBeenCalled();
+  });
+  it('counts PDF requests too and leaves cached results accessible with generation disabled', async () => {
+    const { service, stream, budget } = setup();
+    await service.processAiRequest('u', dto);
+    expect(budget.reserve).toHaveBeenCalledTimes(1);
+    expect(budget.finish).toHaveBeenCalledWith(
+      'usage',
+      'complete',
+      expect.any(Object),
+    );
+    budget.enabled.mockImplementation(() => {
+      throw new Error('disabled');
+    });
+    await expect(service.processAiRequest('u', dto)).resolves.toMatchObject({
+      meta: { source: 'cache' },
+    });
+    expect(stream).toHaveBeenCalledTimes(1);
+  });
+  it('charges failed and aborted provider attempts conservatively', async () => {
+    const { service, budget } = setup('partial', true);
+    await expect(service.processAiRequest('u', dto)).rejects.toThrow(
+      'output limit',
+    );
+    expect(budget.finish).toHaveBeenCalledWith(
+      'usage',
+      'failed',
+      expect.any(Object),
+    );
   });
 });

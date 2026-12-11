@@ -13,13 +13,13 @@ An Angular and NestJS application that turns documents and pasted text into summ
 - **Streaming summaries and chat:** read responses as they arrive, stop generation, and ask follow-up questions about the selected source.
 - **Reusable study results:** summaries, flashcards and quizzes are saved in PostgreSQL. Reopening a valid saved result avoids another model-generation call.
 - **Flashcards and quizzes:** flip cards to reveal answers; complete a ten-question quiz with hints, explanations and a final score.
-- **Public discovery:** browse 18 curated source listings across six categories, with filters, six-item pagination, original links and attribution.
+- **Public discovery:** browse database-backed public workspaces with category filters, six-item server pagination, original links and attribution. A one-time migration supplies the initial 18 entries. Read-only details show operator-prepared summaries when available; the signed-in dashboard can copy prepared snapshots into private workspaces.
 - **Responsive study interface:** collapsible navigation, mobile source switching, an internally scrolling conversation and a composer that stays visible.
 - **Private notes:** save, edit, pin and colour source-specific notes in an on-demand drawer.
 - **Persistent conversations:** restore chat after refresh, browse earlier source versions, load older messages and delete saved conversations.
 - **Access control:** JWT authentication, server-side workspace permissions, read-only public metadata responses and cross-account regression tests.
 
-The current AI workflow supports PDF, DOCX and plain-text sources. Public catalogue links remain discovery listings; URL extraction, public AI summaries, private copies, YouTube transcripts and collections are upcoming features.
+The current AI workflow supports PDF, DOCX, plain-text and imported public HTTPS article sources. Curated public details show completed operator-prepared summaries when available; prepared snapshots can be copied privately from the dashboard. YouTube transcripts and collections remain upcoming features.
 
 For migration steps and acceptance checks for notes, document inputs and saved chat, see [study features](docs/STUDY_FEATURES.md).
 
@@ -138,12 +138,12 @@ For the local end-to-end checklist, see [manual acceptance checks](docs/MANUAL_A
 
 ## Scope and next steps
 
-Files are limited to 5 MB and sources to 120,000 extracted characters; PDFs additionally support up to 100 pages. DOCX extraction covers body paragraphs and tables, with bounded archive expansion. TXT files must use UTF-8. Legacy DOC, macros and OCR are not supported. Scanned documents without readable text need OCR, which is not currently included. AI answers can be incorrect and should be checked against the source.
+Files are limited to 5 MB and document/pasted-text sources to 120,000 extracted characters; PDFs additionally support up to 100 pages. DOCX extraction covers body paragraphs and tables, with bounded archive expansion. TXT files must use UTF-8. Legacy DOC, macros and OCR are not supported. Scanned documents without readable text need OCR, which is not currently included. AI answers can be incorrect and should be checked against the source.
 
 Next increments:
 
-- Safe public-URL extraction with readable text snapshots.
-- Saved public summary previews and independent private workspace copies.
+- Source citations and answer-quality evaluation.
+- Multi-source study and larger-document retrieval.
 - Collections, source citations and grounded-answer evaluation.
 - Chunking and retrieval when larger documents and multi-source questions require them.
 
@@ -162,3 +162,15 @@ Uploaded documents, notes, conversations and AI processing may contain personal 
 [GitHub](https://github.com/haripriya91) · [LinkedIn](https://linkedin.com/in/haripriya-pk) · [Project board](https://github.com/users/haripriya91/projects/2)
 
 > Application code is currently unlicensed. Third-party assets retain their respective licences.
+
+## URL sources and public previews
+
+Import a public HTTPS article through **Add source → Website URL** and review the extracted text. Login/paywall/JavaScript-only or oversized pages can be unavailable; the application does not invent fallback summaries. Imported snapshots reuse private study tools and versioned caches. Refreshing changed content starts a new source version.
+
+Public details are read-only and never generate AI on page load. After backing up the database, applying migrations and building the backend, an operator prepares a curated entry with `npm run public:prepare -- renewable-energy --summary`. This fetches the source and may spend Claude API credits; omit `--summary` for extraction only. Use a workspace ID or slug to prepare one saved workspace, or `all` to process all currently public database workspaces sequentially. Failed sources remain link-only. Copying is offered only from the signed-in dashboard’s Public tab.
+
+URL articles support up to 600,000 extracted characters. Uncached URL AI requests are checked with the provider token-counting API against a 100,000-input-token application budget; over-budget content is rejected without truncation. Use `npm run public:prepare -- failed --summary` to retry only failed public workspaces.
+
+See [URL/public setup and acceptance](docs/URL_PUBLIC_FEATURES.md) for limits, tests and deployment considerations.
+
+Public entries use the existing `Workspace.isPublic` and `Asset.isPublic` flags. Names, URLs, categories, attribution and saved study results are read from PostgreSQL; there is no runtime hard-coded catalogue or separate public-source table. [Database catalogue management](docs/PUBLIC_DATABASE_CATALOGUE.md) explains the initial seed, data-preserving upgrade and Prisma Studio workflow.

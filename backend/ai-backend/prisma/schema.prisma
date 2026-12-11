@@ -22,6 +22,7 @@ model User {
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
   isActive         Boolean         @default(false)
+  emailVerified    Boolean         @default(false)
   activationToken  String?
   resetToken       String?
   resetTokenExpiry DateTime?
@@ -35,6 +36,8 @@ model User {
 }
 
 model Workspace {
+  slug           String?         @unique
+  publicOrder    Int             @default(1000)
   id             String          @id @default(uuid())
   name           String
   description    String?
@@ -82,7 +85,7 @@ model Collection {
 model Asset {
   id                String         @id @default(uuid())
   name              String
-  type              String // pdf | url
+  type              String // pdf | docx | text | url
   url               String? // for blogs
   filePath          String? // for S3
   userId            String?
@@ -90,6 +93,18 @@ model Asset {
   isPublic          Boolean        @default(false)
   extractedText     String?        @db.Text
   contentVersion    Int            @default(1)
+  processingStatus  String         @default("unprocessed")
+  processingError   String?
+  processingAt      DateTime?
+  contentHash       String?
+  processedUrl      String?
+  finalUrl          String?
+  sourceTitle       String?
+  sourceAuthor      String?
+  sourcePublisher   String?
+  sourceLicense     String?
+  sourceLicenseUrl  String?
+  fetchedAt         DateTime?
   notes             Note[]
   conversations     Conversation[]
   summaryCacheKey   String?
@@ -160,4 +175,22 @@ model ChatMessage {
   @@unique([conversationId, requestId, role])
   @@index([conversationId, createdAt, id])
   @@map("chat_messages")
+}
+
+// No relation to users: deleting an account must not reset spending counters.
+model DemoAiUsage {
+  id                String   @id @default(uuid())
+  actorId           String
+  month             String
+  day               String
+  reservedMicroUsd  Int
+  inputTokens       Int?
+  outputTokens      Int?
+  status            String   @default("reserved")
+  createdAt         DateTime @default(now())
+  finishedAt        DateTime?
+
+  @@index([month])
+  @@index([actorId, day])
+  @@map("demo_ai_usage")
 }

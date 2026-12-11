@@ -1,39 +1,89 @@
 <h1>Create your account</h1>
 <p class="subtle">A space for your sources, questions and ideas.</p>
-<p class="registration-notice" id="registration-status" role="status">
-  Registration is paused in this local-development version. Existing accounts
-  can still sign in.
-</p>
-<form aria-describedby="registration-status">
-  <fieldset disabled>
-    <legend class="sr-only">
-      Account details — registration currently paused
-    </legend>
-    <label for="signup-name">Your name</label
-    ><input
-      id="signup-name"
-      type="text"
-      autocomplete="name"
-      placeholder="Your name"
-    /><label for="signup-email">Email address</label
-    ><input
-      id="signup-email"
-      type="email"
-      autocomplete="email"
-      placeholder="you@example.com"
-    /><label for="signup-password">Password</label
-    ><input
-      id="signup-password"
-      type="password"
-      autocomplete="new-password"
-    /><button type="button" class="button primary" disabled>
-      Create account
-    </button>
-  </fieldset>
-</form>
+@if (created) {
+  <div role="status" class="registration-notice">
+    <strong>Your account is ready.</strong>
+    <p>Sign in to start your workspace.</p>
+  </div>
+  <a class="button primary" routerLink="/auth/login">Sign in</a>
+} @else {
+  <p class="registration-notice" id="registration-status">
+    Portfolio demo: no email verification. Password recovery is unavailable, so
+    keep your password safe. New AI generations have limited allowances; saved
+    results remain readable.
+  </p>
+  @if (error) {
+    <p role="alert" class="registration-error">{{ error }}</p>
+  }
+  <form
+    [formGroup]="form"
+    (ngSubmit)="submit()"
+    aria-describedby="registration-status"
+    [attr.aria-busy]="loading"
+  >
+    <fieldset [disabled]="loading">
+      <legend class="sr-only">Account details</legend>
+      <label for="signup-name">Your name (optional)</label
+      ><input
+        id="signup-name"
+        type="text"
+        autocomplete="name"
+        formControlName="name"
+        maxlength="80"
+      />
+      <label for="signup-email">Email address</label
+      ><input
+        id="signup-email"
+        type="email"
+        autocomplete="username"
+        formControlName="email"
+        maxlength="254"
+        required
+        [attr.aria-invalid]="
+          form.controls.email.touched && form.controls.email.invalid
+        "
+      />
+      @if (form.controls.email.touched && form.controls.email.invalid) {
+        <p class="field-error">Enter a valid email address.</p>
+      }
+      <label for="signup-password">Password</label
+      ><input
+        id="signup-password"
+        type="password"
+        autocomplete="new-password"
+        formControlName="password"
+        minlength="12"
+        maxlength="72"
+        aria-describedby="password-help"
+        required
+      />
+      <p class="field-help" id="password-help">
+        Use a unique passphrase of at least 12 characters (maximum 72 UTF-8
+        bytes).
+      </p>
+      <label for="signup-confirm">Confirm password</label
+      ><input
+        id="signup-confirm"
+        type="password"
+        autocomplete="new-password"
+        formControlName="confirmPassword"
+        maxlength="72"
+        required
+      />
+      <button
+        type="submit"
+        class="button primary"
+        [disabled]="form.invalid || loading"
+      >
+        {{ loading ? "Creating account…" : "Create account" }}
+      </button>
+    </fieldset>
+  </form>
+}
 <p class="privacy-copy">
   Read how your information is handled in the
-  <a routerLink="/privacy">Privacy Notice</a>.
+  <a routerLink="/privacy">Privacy Notice</a>. Use sample learning material
+  rather than confidential or sensitive information.
 </p>
 <p class="sign-in-link">
   Already have an account? <a routerLink="/auth/login">Sign in</a>

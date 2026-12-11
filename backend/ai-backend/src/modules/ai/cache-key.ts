@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 // Bump whenever prompts/output semantics change. Content and model are also hashed.
-export const PROMPT_VERSION = 'study-2026-12-04-v2';
+export const PROMPT_VERSION = 'study-2026-12-09-v3';
 export function studyCacheKey(
   action: string,
   content: string,

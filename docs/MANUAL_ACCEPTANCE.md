@@ -113,3 +113,5 @@ Automated HTTP tests additionally verify upload, replacement and deletion denial
 Record pass/fail for the study flow, real S3/Claude integrations, cross-account isolation and viewport checks. Check that the README screenshots render on a local Markdown preview and describe current features accurately. Stop on any failure and keep the affected workspace/source IDs for debugging, without sharing credentials.
 
 Only after these checks should the change be committed. No commit, push or merge is part of this manual test procedure.
+
+For URL imports, public read-only previews and independent private copies, follow [URL/public acceptance](URL_PUBLIC_FEATURES.md).

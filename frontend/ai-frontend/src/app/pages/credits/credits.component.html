@@ -8,7 +8,7 @@
     <h2>Public learning sources</h2>
     <p>
       The catalogue contains original short descriptions and links to the listed
-      articles. It does not import article text or generate summaries. The
+      articles. Prepared sources can include extracted text and AI summaries. The
       licence shown below applies to the source’s text; embedded photographs,
       videos, code and trademarks may have separate terms.
     </p>
@@ -20,10 +20,11 @@
       and the applicable licence conditions, including ShareAlike where
       relevant.
     </p>
+    @if (error) { <p role="alert">Source credits could not be loaded. Attribution is also shown on each public details page.</p> }
     <div class="legal-table">
       <table>
         <caption class="sr-only">
-          All 18 public catalogue sources and their text licences
+          Public catalogue sources and their text licences
         </caption>
         <thead>
           <tr>

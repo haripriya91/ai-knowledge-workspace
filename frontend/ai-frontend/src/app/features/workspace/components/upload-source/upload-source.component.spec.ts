@@ -27,6 +27,14 @@ describe('Document input dialog', () => {
     expect(send).not.toHaveBeenCalled();
     fixture.destroy();
   });
+  it('submits a public HTTPS article URL separately from files and pasted text', () => {
+    const fixture = TestBed.createComponent(UploadSourceComponent); fixture.detectChanges();
+    const page=fixture.componentInstance, send=spyOn(page.upload,'emit');
+    page.mode='url';page.url='https://example.com/article';page.submit();
+    expect(send).toHaveBeenCalledWith({name:'',url:page.url});
+    for(const url of ['http://example.com','https://user:pass@example.com','invalid']){page.url=url;page.submit();}
+    expect(send).toHaveBeenCalledTimes(1);fixture.destroy();
+  });
   it('accepts supported document extensions and rejects legacy DOC', () => {
     const fixture = TestBed.createComponent(UploadSourceComponent);
     fixture.detectChanges();

@@ -3,13 +3,13 @@ import {
   UnauthorizedException,
   ConflictException,
   BadRequestException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import { randomBytes } from 'crypto';
 import { MailService } from '../mail/mail.service';
-import { User } from '@prisma/client';
+import { integerSetting, registrationEnabled } from '../../common/demo-config';
 
 @Injectable()
 export class AuthService {
@@ -18,181 +18,89 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly mailService: MailService,
   ) {}
-
-  // =========================
-  // SIGNUP
-  // =========================
+  private email(value: string) {
+    return value.trim().toLowerCase();
+  }
   async signup(email: string, password: string, name?: string) {
-    if (process.env.MAIL_ENABLED !== 'true') {
-      throw new BadRequestException('Registration is paused during local development. Use an existing local account.');
+    if (!registrationEnabled())
+      throw new ServiceUnavailableException(
+        'Registration is temporarily closed. Public previews remain available.',
+      );
+    email = this.email(email);
+    if (password.length < 12 || Buffer.byteLength(password, 'utf8') > 72)
+      throw new BadRequestException(
+        'Use at least 12 characters and no more than 72 UTF-8 bytes for your password.',
+      );
+    const hash = await bcrypt.hash(password, 12);
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        // Transaction-scoped lock serialises the capacity check across instances.
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(711202601::bigint)::text`;
+        if (await tx.user.findUnique({ where: { email } }))
+          throw new ConflictException(
+            'Unable to register with these details. Try signing in.',
+          );
+        if ((await tx.user.count()) >= integerSetting('DEMO_MAX_USERS', 50))
+          throw new ServiceUnavailableException(
+            'This portfolio demo has reached its account limit. Public previews remain available.',
+          );
+        await tx.user.create({
+          data: {
+            email,
+            password: hash,
+            name: name?.trim() || null,
+            isActive: true,
+            emailVerified: false,
+          },
+        });
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2002')
+        throw new ConflictException(
+          'Unable to register with these details. Try signing in.',
+        );
+      throw error;
     }
-    const existingUser = await this.prisma.user.findUnique({
-      where: { email },
-    });
-
-    if (existingUser) {
-      throw new ConflictException('User already exists');
-    }
-
-    const hashedPassword = await bcrypt.hash(password, 10);
-    const activationToken = randomBytes(32).toString('hex');
-
-    await this.prisma.user.create({
-      data: {
-        email,
-        password: hashedPassword,
-        name,
-        activationToken,
-        isActive: false,
-      },
-    });
-
-    await this.mailService.sendActivationEmail(email, activationToken);
-
-    return { message: 'Activation email sent' };
-  }
-
-  // =========================
-  // ACTIVATE ACCOUNT
-  // =========================
-  async activate(token: string) {
-    const user = await this.prisma.user.findFirst({
-      where: { activationToken: token },
-    });
-
-    if (!user) {
-      throw new BadRequestException('Invalid activation token');
-    }
-
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: {
-        isActive: true,
-        activationToken: null,
-      },
-    });
-
-    await this.mailService.sendRegistrationSuccess(user.email);
-
-    return { message: 'Account activated successfully' };
-  }
-
-  // =========================
-  // LOGIN
-  // =========================
-  async login(email: string, password: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { email },
-    });
-
-    if (!user) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    if (!user.isActive) {
-      throw new UnauthorizedException('Account not activated');
-    }
-
-    const isMatch = await bcrypt.compare(password, user.password);
-
-    if (!isMatch) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    return this.generateToken(user.id);
-  }
-
-  // =========================
-  // FORGOT PASSWORD
-  // =========================
-  async forgotPassword(email: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { email },
-    });
-
-    // Do not reveal if email exists
-    if (!user) {
-      return { message: 'If the account exists, a reset email was sent' };
-    }
-
-    const rawToken = randomBytes(32).toString('hex');
-    const hashedToken = await bcrypt.hash(rawToken, 10);
-
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: {
-        resetToken: hashedToken,
-        resetTokenExpiry: new Date(Date.now() + 1000 * 60 * 30), // 30 min
-      },
-    });
-
-    await this.mailService.sendForgotPassword(email, rawToken);
-
-    return { message: 'If the account exists, a reset email was sent' };
-  }
-
-  // =========================
-  // RESET PASSWORD
-  // =========================
-  async resetPassword(token: string, newPassword: string) {
-    const users = await this.prisma.user.findMany({
-      where: {
-        resetToken: { not: null },
-      },
-    });
-
-    let matchedUser: User | null = null;
-    for (const user of users) {
-      const isMatch = await bcrypt.compare(token, user.resetToken!);
-      if (isMatch && user.resetTokenExpiry! > new Date()) {
-        matchedUser = user;
-        break;
-      }
-    }
-
-    if (!matchedUser) {
-      throw new BadRequestException('Invalid or expired token');
-    }
-
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-
-    await this.prisma.user.update({
-      where: { id: matchedUser.id },
-      data: {
-        password: hashedPassword,
-        resetToken: null,
-        resetTokenExpiry: null,
-      },
-    });
-
-    await this.mailService.sendResetSuccess(matchedUser.email);
-
-    return { message: 'Password reset successful' };
-  }
-
-  // =========================
-  // TOKEN GENERATION
-  // =========================
-  private generateToken(userId: string) {
-    const payload = { sub: userId };
-
     return {
-      accessToken: this.jwtService.sign(payload),
+      message:
+        'Account created. You can now sign in. Email verification and password recovery are unavailable in this demo.',
+      emailVerified: false,
     };
   }
-
-  // =========================
-  // PROFILE
-  // =========================
-
+  // Deliberately unavailable, including for previously issued tokens.
+  async activate(_token: string) {
+    throw new ServiceUnavailableException(
+      'Email verification is unavailable in this demo.',
+    );
+  }
+  async forgotPassword(_email: string) {
+    throw new ServiceUnavailableException(
+      'Password recovery is unavailable in this demo. Keep your password safe.',
+    );
+  }
+  async resetPassword(_token: string, _password: string) {
+    throw new ServiceUnavailableException(
+      'Password recovery is unavailable in this demo.',
+    );
+  }
+  async login(email: string, password: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { email: this.email(email) },
+    });
+    // Perform password work even when the account does not exist.
+    const matches = await bcrypt.compare(
+      password,
+      user?.password ||
+        '$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW',
+    );
+    if (!user?.isActive || !matches)
+      throw new UnauthorizedException('Invalid credentials');
+    return { accessToken: this.jwtService.sign({ sub: user.id }) };
+  }
   async getProfile(userId: string) {
     return this.prisma.user.findUnique({
       where: { id: userId },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-      },
+      select: { id: true, email: true, name: true, emailVerified: true },
     });
   }
 }

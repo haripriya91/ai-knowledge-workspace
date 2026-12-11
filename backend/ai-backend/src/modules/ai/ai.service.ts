@@ -1,3 +1,8 @@
+import { DemoBudgetService } from './demo-budget.service';
+import {
+  DOCUMENT_CHAR_LIMIT,
+  URL_CHAR_LIMIT,
+} from '../../common/source-limits';
 import { ChatHistoryService } from '../study-data/chat-history.service';
 import { ConflictException } from '@nestjs/common';
 import {
@@ -32,6 +37,7 @@ export class AiService {
     private readonly pdf: PdfExtractorService,
     private readonly access: WorkspaceAccessService,
     private readonly history: ChatHistoryService,
+    private readonly budget: DemoBudgetService,
   ) {}
   private client() {
     if (!process.env.CLAUDE_API_KEY)
@@ -41,12 +47,98 @@ export class AiService {
     return new Anthropic({
       apiKey: process.env.CLAUDE_API_KEY,
       timeout: 90000,
-      maxRetries: 1,
+      maxRetries: 0,
     });
   }
   private model() {
-    return process.env.CLAUDE_MODEL || 'claude-haiku-4-5';
+    return this.budget.model();
   }
+  // Operator-only caller: not exposed by any HTTP generation endpoint.
+  async preparePublicSummary(content: string) {
+    if (!content.trim() || content.length > URL_CHAR_LIMIT)
+      throw new BadRequestException('Invalid article content.');
+    const model = this.model();
+    this.budget.enabled();
+    const client = this.client();
+    const prompt = PROMPTS.SUMMARY(content);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 90000);
+    let reservation: { id: string } | undefined;
+    let result: Anthropic.Message;
+    try {
+      const inputTokens = await this.verifyInputBudget(
+        client,
+        model,
+        prompt,
+        controller.signal,
+      );
+      const maxOutput = this.budget.outputLimit('summary');
+      reservation = await this.budget.reserve(
+        '__operator__',
+        inputTokens,
+        maxOutput,
+      );
+      result = await client.messages.create(
+        {
+          model,
+          max_tokens: maxOutput,
+          messages: [{ role: 'user', content: prompt }],
+        },
+        { signal: controller.signal },
+      );
+      await this.budget.finish(reservation.id, 'complete', result.usage);
+    } catch (error) {
+      if (reservation)
+        await this.budget.finish(reservation.id, 'failed').catch(() => {});
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+    if (result.stop_reason !== 'end_turn')
+      throw new BadGatewayException('The public summary did not complete.');
+    const text = result.content
+      .filter((part) => part.type === 'text')
+      .map((part) => part.text)
+      .join('');
+    if (!text.trim())
+      throw new BadGatewayException('The public summary was empty.');
+    return { text, key: studyCacheKey('summary', content, model) };
+  }
+  private async verifyInputBudget(
+    client: Anthropic,
+    model: string,
+    prompt: string,
+    signal?: AbortSignal,
+  ) {
+    if (signal?.aborted) throw new Error('Generation cancelled');
+    this.budget.enabled();
+    if (prompt.length > 650000)
+      throw new BadRequestException('AI request is too long.');
+    let inputTokens: number;
+    try {
+      const count = await client.messages.countTokens(
+        { model, messages: [{ role: 'user', content: prompt }] },
+        { signal },
+      );
+      inputTokens = count.input_tokens;
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      throw new ServiceUnavailableException(
+        'AI token verification failed. Check Claude credentials/rate limits and retry. No generation was started.',
+      );
+    }
+    if (signal?.aborted) throw new Error('Generation cancelled');
+    if (!Number.isSafeInteger(inputTokens) || inputTokens < 1)
+      throw new BadGatewayException(
+        'Claude returned an invalid token count. No generation was started.',
+      );
+    if (inputTokens > this.budget.inputLimit())
+      throw new BadRequestException(
+        `This request uses ${inputTokens} input tokens, exceeding the demo limit of ${this.budget.inputLimit()}. Use a shorter source. No generation was started.`,
+      );
+    return inputTokens;
+  }
+
   assertWorkspaceAccess(userId: string, workspaceId: string) {
     return this.access.requirePrivate(userId, workspaceId, true);
   }
@@ -59,8 +151,10 @@ export class AiService {
       throw new BadRequestException(
         'Select a source from the current workspace.',
       );
-    if (!['pdf', 'docx', 'text'].includes(asset.type))
-      throw new BadRequestException('Use a PDF, DOCX or text source.');
+    if (!['pdf', 'docx', 'text', 'url'].includes(asset.type))
+      throw new BadRequestException(
+        'Use a PDF, DOCX, text or imported URL source.',
+      );
     let content = asset.extractedText;
     if (!content && asset.filePath && asset.type === 'pdf') {
       content = await this.pdf.extract(asset.filePath);
@@ -73,7 +167,10 @@ export class AiService {
       throw new BadRequestException(
         'This source has no readable text. Replace it with a readable document.',
       );
-    if (content.length > 120000)
+    if (
+      content.length >
+      (asset.type === 'url' ? URL_CHAR_LIMIT : DOCUMENT_CHAR_LIMIT)
+    )
       throw new BadRequestException(
         'This document is too long. Use a shorter source.',
       );
@@ -159,85 +256,118 @@ export class AiService {
     key: string,
     model: string,
     job: Job,
+    userId: string,
   ): Promise<AiResult> {
     if (job.controller.signal.aborted) throw new Error('Generation cancelled');
-    const stream = this.client().messages.stream(
-      {
-        model,
-        max_tokens: dto.action === 'quiz' ? 6500 : 3000,
-        messages: [{ role: 'user', content: this.prompt(dto, content) }],
-      },
-      { signal: job.controller.signal },
+    this.budget.enabled();
+    const client = this.client();
+    const prompt = this.prompt(dto, content);
+    const inputTokens = await this.verifyInputBudget(
+      client,
+      model,
+      prompt,
+      job.controller.signal,
     );
-    for await (const event of stream) {
-      if (
-        event.type === 'content_block_delta' &&
-        event.delta.type === 'text_delta'
-      ) {
-        job.text += event.delta.text;
-        for (const listener of job.listeners) listener(event.delta.text);
-      }
-    }
-    const final = await stream.finalMessage();
-    if (job.controller.signal.aborted) throw new Error('Generation cancelled');
-    if (final.stop_reason === 'max_tokens')
-      throw new BadGatewayException(
-        'AI response reached its output limit. Try a shorter document or narrower question.',
-      );
-    if (!job.text.trim())
-      throw new BadGatewayException('AI returned no text. Please retry.');
-    const data =
-      dto.action === 'flashcards' || dto.action === 'quiz'
-        ? parseGeneratedArray(job.text, dto.action)
-        : job.text;
-    const now = new Date();
-    let change: Prisma.AssetUpdateManyMutationInput | undefined;
-    if (dto.action === 'summary')
-      change = {
-        summaryCache: job.text,
-        summaryCacheKey: key,
-        summaryCachedAt: now,
-      };
-    if (dto.action === 'flashcards')
-      change = {
-        flashcardCache: data as unknown as Prisma.InputJsonValue,
-        flashcardCacheKey: key,
-        flashcardCachedAt: now,
-      };
-    if (dto.action === 'quiz')
-      change = {
-        quizCache: data as unknown as Prisma.InputJsonValue,
-        quizCacheKey: key,
-        quizCachedAt: now,
-      };
-    if (change) {
-      // Do not save an answer for a file that was replaced/deleted during generation.
-      const saved = await this.prisma.asset.updateMany({
-        where: {
-          id: asset.id,
-          workspaceId: asset.workspaceId,
-          filePath: asset.filePath,
-          extractedText: content,
+    const maxOutput = this.budget.outputLimit(dto.action);
+    const reservation = await this.budget.reserve(
+      userId,
+      inputTokens,
+      maxOutput,
+    );
+    const timer = setTimeout(() => job.controller.abort(), 90000);
+    let usage: { input_tokens: number; output_tokens: number } | undefined;
+    let completed = false;
+    try {
+      if (job.controller.signal.aborted)
+        throw new Error('Generation cancelled');
+      const stream = client.messages.stream(
+        {
+          model,
+          max_tokens: maxOutput,
+          messages: [{ role: 'user', content: prompt }],
         },
-        data: change,
-      });
-      if (!saved.count)
-        throw new BadRequestException(
-          'The source changed while generating. Select the current PDF and try again.',
+        { signal: job.controller.signal },
+      );
+      for await (const event of stream) {
+        if (
+          event.type === 'content_block_delta' &&
+          event.delta.type === 'text_delta'
+        ) {
+          job.text += event.delta.text;
+          for (const listener of job.listeners) listener(event.delta.text);
+        }
+      }
+      const final = await stream.finalMessage();
+      usage = final.usage;
+      if (job.controller.signal.aborted)
+        throw new Error('Generation cancelled');
+      if (final.stop_reason === 'max_tokens')
+        throw new BadGatewayException(
+          'AI response reached its output limit. Try a shorter document or narrower question.',
         );
+      if (!job.text.trim())
+        throw new BadGatewayException('AI returned no text. Please retry.');
+      const data =
+        dto.action === 'flashcards' || dto.action === 'quiz'
+          ? parseGeneratedArray(job.text, dto.action)
+          : job.text;
+      const now = new Date();
+      let change: Prisma.AssetUpdateManyMutationInput | undefined;
+      if (dto.action === 'summary')
+        change = {
+          summaryCache: job.text,
+          summaryCacheKey: key,
+          summaryCachedAt: now,
+        };
+      if (dto.action === 'flashcards')
+        change = {
+          flashcardCache: data as unknown as Prisma.InputJsonValue,
+          flashcardCacheKey: key,
+          flashcardCachedAt: now,
+        };
+      if (dto.action === 'quiz')
+        change = {
+          quizCache: data as unknown as Prisma.InputJsonValue,
+          quizCacheKey: key,
+          quizCachedAt: now,
+        };
+      if (change) {
+        // Do not save an answer for a file that was replaced/deleted during generation.
+        const saved = await this.prisma.asset.updateMany({
+          where: {
+            id: asset.id,
+            workspaceId: asset.workspaceId,
+            filePath: asset.filePath,
+            extractedText: content,
+          },
+          data: change,
+        });
+        if (!saved.count)
+          throw new BadRequestException(
+            'The source changed while generating. Select the current PDF and try again.',
+          );
+      }
+      completed = true;
+      return {
+        type: dto.action,
+        data,
+        question: dto.question,
+        meta: {
+          source: 'generated',
+          model,
+          savedAt: change ? now.toISOString() : undefined,
+          inputTokens: final.usage.input_tokens,
+          outputTokens: final.usage.output_tokens,
+        },
+      };
+    } finally {
+      clearTimeout(timer);
+      await this.budget.finish(
+        reservation.id,
+        completed ? 'complete' : 'failed',
+        usage,
+      );
     }
-    return {
-      type: dto.action,
-      data,
-      question: dto.question,
-      meta: {
-        source: 'generated',
-        model,
-        savedAt: change ? now.toISOString() : undefined,
-        inputTokens: final.usage.input_tokens,
-        outputTokens: final.usage.output_tokens,
-      },
-    };
   }
   private async runChat(
     userId: string,
@@ -273,6 +403,7 @@ export class AiService {
         '',
         model,
         job,
+        userId,
       );
       if (!(await this.history.finish(turn, job.text, 'complete')))
         throw new ConflictException(
@@ -330,7 +461,9 @@ export class AiService {
         promise: undefined!,
       } as unknown as Job;
       next.promise = Promise.resolve()
-        .then(() => this.generate(dto, asset, content, key, model, next))
+        .then(() =>
+          this.generate(dto, asset, content, key, model, next, userId),
+        )
         .finally(() => {
           if (this.jobs.get(jobKey) === next) this.jobs.delete(jobKey);
         });

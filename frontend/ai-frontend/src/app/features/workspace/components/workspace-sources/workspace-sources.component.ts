@@ -61,7 +61,7 @@ export class WorkspaceSourcesComponent implements OnChanges, OnDestroy {
   ngOnDestroy() {
     this.requests.unsubscribe();
   }
-  loadAssets(selectId?: string) {
+  loadAssets(selectId?: string, preview = false) {
     if (!this.workspaceId) return;
     this.closeMenus();
     this.loading = true;
@@ -76,7 +76,7 @@ export class WorkspaceSourcesComponent implements OnChanges, OnDestroy {
           this.assets = data;
           this.store.setAssets(data);
           const selected = data.find((asset) => asset.id === selectId);
-          if (selected) this.store.selectAsset(selected);
+          if (selected) { this.store.selectAsset(selected); if (preview) this.viewText(selected); }
           this.loading = false;
           this.store.setLoading(false);
         },
@@ -104,12 +104,12 @@ export class WorkspaceSourcesComponent implements OnChanges, OnDestroy {
     this.store.setLoading(true);
     this.error = '';
     this.requests.add(
-      this.api.createAsset(form).subscribe({
+      (data.url ? this.api.importUrl(this.workspaceId, data.name, data.url) : this.api.createAsset(form)).subscribe({
         next: (created) => {
           this.busy = false;
           this.store.setLoading(false);
           this.showUploadModal = false;
-          this.loadAssets(created.id);
+          this.loadAssets(created.id, !!data.url);
         },
         error: (err) => {
           this.error =
@@ -120,6 +120,15 @@ export class WorkspaceSourcesComponent implements OnChanges, OnDestroy {
         },
       }),
     );
+  }
+  refreshUrl(asset: Asset) {
+    this.closeMenus();
+    if(this.busy || !confirm('Refresh this article? Changed text starts a new source version; earlier chat remains available.')) return;
+    this.busy=true; this.error=''; this.store.setLoading(true);
+    this.requests.add(this.api.refreshUrl(asset.id).subscribe({
+      next: () => {this.busy=false;this.store.setLoading(false);this.loadAssets(asset.id);},
+      error: err => {this.busy=false;this.store.setLoading(false);this.error=err.error?.message||'Refresh failed; saved content was retained.';},
+    }));
   }
   deleteAsset(asset: Asset) {
     if (
