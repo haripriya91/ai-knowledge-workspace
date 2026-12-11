@@ -20,6 +20,11 @@ export const routes: Routes = [
     title: 'AI Knowledge Workspace',
     children: [
       {
+        path: 'public-workspaces/:slug',
+        title: 'Public workspace | AI Knowledge Workspace',
+        loadComponent: () => import('./pages/public-workspace/public-workspace.component').then(m=>m.PublicWorkspaceComponent),
+      },
+      {
         path: 'privacy',
         title: 'Privacy | AI Knowledge Workspace',
         loadComponent: () =>

@@ -28,28 +28,14 @@
   display: none;
 }
 .brand-mark {
-  display: grid;
-  grid-template-columns: repeat(2, 12px);
-  gap: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 32px;
   flex-shrink: 0;
 }
-.brand-mark i {
-  width: 12px;
-  height: 12px;
-  border-radius: 4px;
-}
-.brand-mark i:nth-child(1) {
-  background: #4f46e5;
-}
-.brand-mark i:nth-child(2) {
-  background: #d94684;
-}
-.brand-mark i:nth-child(3) {
-  background: #08916e;
-}
-.brand-mark i:nth-child(4) {
-  background: #df8500;
-}
+.brand-mark img { width: 100%; height: 100%; object-fit: contain; }
 nav {
   display: flex;
   align-items: center;
@@ -147,8 +133,10 @@ nav > a:not(.button) {
   color: white;
   text-shadow: 0 1px 8px #0008;
 }
-.over-hero .brand-mark i {
-  box-shadow: 0 0 0 1px #ffffff30;
+.over-hero .brand-mark {
+  background: #fff;
+  border-radius: 6px;
+  padding: 4px;
 }
 .signin-link {
   padding: 10px 0;

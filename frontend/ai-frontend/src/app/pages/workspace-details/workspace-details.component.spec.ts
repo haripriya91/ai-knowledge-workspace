@@ -83,6 +83,11 @@ describe('Workspace viewport layout', () => {
       })),
     );
     fixture.detectChanges();
+    const panel = element.querySelector('.study-panel')!.getBoundingClientRect();
+    const pageBounds = element.querySelector('.workspace-page')!.getBoundingClientRect();
+    expect(pageBounds.right).toBeLessThanOrEqual(window.innerWidth + 1);
+    expect(panel.right).toBeLessThanOrEqual(window.innerWidth + 1);
+    expect(Math.abs((panel.left - pageBounds.left) - (pageBounds.right - panel.right))).toBeLessThanOrEqual(window.innerWidth < 768 ? 1 : window.innerWidth);
     const composer = element
       .querySelector('.chat-composer')!
       .getBoundingClientRect();

@@ -8,7 +8,7 @@
   <div class="bg-white w-full max-w-lg rounded-2xl p-6 space-y-4">
     <h2 id="upload-title">Add a source</h2>
     <p id="upload-help">
-      PDF, DOCX or UTF-8 TXT, up to 5 MB. Sources support 120,000 characters;
+      PDF, DOCX or UTF-8 TXT, up to 5 MB. Documents and pasted text support 120,000 characters;
       PDFs support 100 pages. Scanned PDFs need readable text.
     </p>
     <div role="group" aria-label="Source input">
@@ -30,6 +30,8 @@
       >
         Paste text
       </button>
+      <button class="button" [class.primary]="mode === 'url'" [attr.aria-pressed]="mode === 'url'"
+        (click)="mode = 'url'; error = ''" [disabled]="busy">Website URL</button>
     </div>
     <label class="block"
       >Name (optional)<input
@@ -47,6 +49,10 @@
           (change)="onFileChange($event)"
           [disabled]="busy"
       /></label>
+    } @else if (mode === "url") {
+      <label class="block">Public article URL<input type="url" maxlength="2048" placeholder="https://example.com/article"
+        [value]="url" (input)="url = $any($event.target).value" [disabled]="busy" /></label>
+      <p class="subtle">Public HTTPS articles only. Longer articles are accepted when they fit the AI context budget; content is not silently shortened. Login, paywall and JavaScript-only pages may be unavailable. Review extracted text before using AI tools.</p>
     } @else {
       <label class="block"
         >Source text<textarea
@@ -60,7 +66,7 @@
     }
     <p class="subtle">
       Uploaded files use private storage. Pasted text is saved in your
-      workspace. Source text is sent to Claude when you request AI study tools.
+      workspace. URLs are fetched by the server without your browser login. Source text is sent to Claude when you request AI study tools.
     </p>
     @if (error || serverError) {
       <p role="alert" class="notice error">{{ error || serverError }}</p>
@@ -71,7 +77,7 @@
       ><button
         class="button primary"
         (click)="submit()"
-        [disabled]="busy || (mode === 'file' ? !file : !text.trim())"
+        [disabled]="busy || (mode === 'file' ? !file : mode === 'url' ? !url.trim() : !text.trim())"
       >
         {{ busy ? "Saving…" : "Add source" }}
       </button>

@@ -56,6 +56,9 @@
             <button (click)="viewText(asset)" [disabled]="busy">
               View source text
             </button>
+            @if (asset.type === 'url' && asset.url) {
+              <a [href]="asset.url" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Read original article</a>
+            }
             @if (asset.fileUrl) {
               <a
                 [href]="asset.fileUrl"
@@ -66,6 +69,9 @@
               >
             }
             @if (asset.userId === auth.user()?.id) {
+              @if (asset.type === 'url') {
+                <button (click)="refreshUrl(asset)" [disabled]="busy">Refresh article</button>
+              }
               <label class="replace-action"
                 >Replace file<input
                   type="file"
@@ -106,6 +112,11 @@
   (cancel)="closeText($event)"
 >
   <h2 id="source-text-title">{{ previewAsset?.name }}</h2>
+  @if (previewAsset?.type === 'url') {
+    <p class="subtle">{{ previewAsset?.sourcePublisher }} · Retrieved {{ previewAsset?.fetchedAt }}</p>
+    @if (previewAsset?.url) { <a [href]="previewAsset?.url" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Original source</a> }
+    @if (previewAsset?.sourceLicenseUrl) { <p><a [href]="previewAsset?.sourceLicenseUrl" target="_blank" rel="noopener noreferrer">{{ previewAsset?.sourceLicense }}</a></p> }
+  }
   @if (error) {
     <p role="alert" class="notice error">{{ error }}</p>
   }

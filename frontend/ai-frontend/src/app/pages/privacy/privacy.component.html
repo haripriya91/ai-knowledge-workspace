@@ -2,10 +2,9 @@
   <p class="step">Privacy &amp; trust</p>
   <h1>Privacy Notice</h1>
   <p class="legal-lead">
-    How AI Knowledge Workspace handles information in its local-development
-    version.
+    How AI Knowledge Workspace handles information in this portfolio demo.
   </p>
-  <p class="legal-meta">Last updated: 8 December 2026</p>
+  <p class="legal-meta">Last updated: 11 December 2026</p>
   <nav class="legal-nav" aria-label="Privacy contents">
     <a routerLink="/privacy" fragment="operator">Operator</a
     ><a routerLink="/privacy" fragment="information">Information we process</a
@@ -17,8 +16,8 @@
     <h2>1. Who is responsible</h2>
     <p>
       AI Knowledge Workspace is operated by Haripriya Pushpamangalam Kesavan in
-      Germany. The application is currently in local development and is not
-      offered as a publicly hosted service.
+      Germany. This is a portfolio demonstration. Avoid uploading confidential
+      or sensitive information.
     </p>
     <p>
       For privacy questions or requests, contact
@@ -30,16 +29,18 @@
     <h2>2. Information processed and why</h2>
     <ul>
       <li>
-        <strong>Accounts:</strong> existing accounts contain an email address, a
-        password hash, an optional name and account timestamps. These are used
-        to sign you in and control access to workspaces. New registration and
-        email-based account recovery are paused in this local version.
+        <strong>Accounts:</strong> accounts contain an unverified email address,
+        a password hash, an optional name and account timestamps. These are used
+        to sign you in and control access to workspaces. Registration does not
+        verify ownership of your email address. No activation or
+        password-recovery emails are sent. Password recovery is unavailable;
+        keep your password safe.
       </li>
       <li>
         <strong>Learning material:</strong> workspace titles, source names,
-        uploaded PDF/DOCX/TXT files, pasted text, extracted document text, and
-        saved AI summaries, flashcards and quizzes are processed to provide the
-        study tools you request.
+        uploaded PDF/DOCX/TXT files, pasted text, imported public URLs and
+        article text, and saved AI summaries, flashcards and quizzes are
+        processed to provide the study tools you request.
       </li>
       <li>
         <strong>Conversations:</strong> questions, responses and completion
@@ -54,9 +55,14 @@
         not automatically included in AI requests.
       </li>
       <li>
-        <strong>Technical information:</strong> the local application and
-        configured service providers can process connection and error
-        information needed to deliver requests and troubleshoot failures.
+        <strong>Technical information:</strong> the application and configured
+        service providers can process connection and error information needed to
+        deliver requests and troubleshoot failures. IP addresses are used for
+        temporary request throttling. AI usage records store an account
+        identifier, UTC day/month, reserved estimated cost, completion status
+        and available token counts to enforce demo allowances. They do not
+        contain document text or prompts. Usage records can remain after an
+        account is deleted to prevent resetting usage limits.
       </li>
       <li>
         <strong>Privacy correspondence:</strong> information you send to the
@@ -80,16 +86,33 @@
   <section id="providers">
     <h2>3. Where information goes</h2>
     <p>
-      <strong>Local database:</strong> account records, workspace metadata,
-      extracted source text, personal notes, chat history and saved study
-      outputs are stored in the configured PostgreSQL database. The current
-      development setup runs PostgreSQL locally.
+      <strong>Database:</strong> account records, workspace metadata, extracted
+      source text, personal notes, chat history and saved study outputs are
+      stored in the configured PostgreSQL database. The database location
+      depends on the active hosting configuration; contact the operator for
+      details. Local development uses a local PostgreSQL database.
     </p>
     <p>
       <strong>File storage:</strong> File upload uses the configured Amazon Web
       Services S3 bucket. Running the application locally does not mean an
       uploaded document stays on your computer. Storage access and location
       depend on the AWS account and bucket configuration.
+    </p>
+    <p>
+      <strong>Article import:</strong> when you add or refresh a URL, the server
+      contacts the publisher and resolves its hostname. The publisher can
+      receive the server IP address, requested URL and technical request
+      information. Your browser cookies and login credentials are not forwarded.
+      Imported text, source attribution and retrieval time are stored in your
+      private workspace. Avoid URLs containing private access tokens.
+    </p>
+    <p>
+      <strong>Public previews:</strong> curated article snapshots are prepared
+      by the operator. Public pages expose source metadata and an optional
+      completed AI summary, never private notes or conversations. Reading a
+      public preview does not trigger a new AI generation. Copying an eligible
+      source from your signed-in dashboard creates an independent private
+      source, with no other user's notes or chat history.
     </p>
     <p>
       <strong>AI processing:</strong> when you request AI assistance, extracted
@@ -118,7 +141,7 @@
         rel="noopener noreferrer"
         referrerpolicy="no-referrer"
         >AWS Privacy Notice</a
-      >, or contact the operator for information about the development
+      >, or contact the operator for information about the active hosting
       configuration.
     </p>
     <p>
@@ -132,9 +155,10 @@
     <h2>4. Browser storage and external links</h2>
     <p>
       A sign-in access token is stored in this site’s browser local storage.
-      Signing out removes that token from the browser. Closing the tab alone
-      does not clear local storage. This version does not include advertising
-      trackers, analytics scripts or marketing cookies.
+      Sessions expire after one hour. Signing out removes that token from the
+      browser; it does not revoke a token already copied elsewhere. Closing the
+      tab alone does not clear local storage. This version does not include
+      advertising trackers, analytics scripts or marketing cookies.
     </p>
     <p>
       Fonts, illustrations and catalogue thumbnails are served with the
@@ -149,16 +173,18 @@
     <h2>5. Retention and deletion</h2>
     <p>
       Account records, workspaces, source text and saved study outputs remain in
-      the development database until removed by the operator or the relevant
+      the application database until removed by the operator or the relevant
       deletion function. This version has no automatic retention schedule.
       Deleting a source or workspace removes its associated stored records and
       attempts to remove its uploaded file from S3; retained backups or
-      configured storage versions may require separate removal. Local backups
-      are managed by the operator and are not subject to an automatic expiry
-      implemented by this application.
+      configured storage versions may require separate removal. Application
+      backups are managed by the operator and are not subject to an automatic
+      expiry implemented by this application.
     </p>
     <p>
-      Use Clear chat to delete saved messages for the selected source version. A minimal conversation record remains until its source or workspace is deleted. Earlier source-version conversations are retained separately
+      Use Clear chat to delete saved messages for the selected source version. A
+      minimal conversation record remains until its source or workspace is
+      deleted. Earlier source-version conversations are retained separately
       until cleared or their source/workspace is deleted. Notes can be edited
       and deleted individually and are removed with their source. Changing a
       source preserves its notes, labelled when they refer to an earlier
@@ -199,9 +225,9 @@
       source.
     </p>
     <p>
-      This notice describes the current local-development version. If hosting,
-      account registration, providers or features change, the notice will need
-      to reflect that change.
+      This notice describes the current portfolio demo. If hosting, account
+      registration, providers or features change, the notice will need to
+      reflect that change.
     </p>
     <p><a routerLink="/credits">View source licences and image credits</a></p>
   </section>

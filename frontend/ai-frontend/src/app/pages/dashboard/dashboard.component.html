@@ -50,7 +50,7 @@
   </div>
   @if (activeTab === "public") {
     @defer {
-      <app-public-catalogue [view]="view" />
+      <app-public-catalogue [view]="view" [allowCopy]="true" />
     } @placeholder {
       <p>Loading public catalogue…</p>
     }

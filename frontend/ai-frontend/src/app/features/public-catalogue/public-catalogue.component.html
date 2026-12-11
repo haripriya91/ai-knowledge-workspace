@@ -7,7 +7,7 @@
     role="group"
     aria-label="Filter public workspaces by category"
   >
-    @for (categoryName of categories; track categoryName) {
+    @for (categoryName of categories(); track categoryName) {
       <button
         type="button"
         [attr.aria-pressed]="category() === categoryName"
@@ -18,38 +18,48 @@
     }
   </div>
   <p class="catalogue-status" aria-live="polite" aria-atomic="true">
-    Showing {{ start() }}–{{ end() }} of {{ filtered().length }} public
+    Showing {{ start() }}–{{ end() }} of {{ total() }} public
     workspaces
   </p>
+  @if (copyError()) { <p role="alert" class="notice error">{{ copyError() }}</p> }
+  @if (unavailable()) { <p role="alert">Public workspaces could not be loaded. <button class="text-button" (click)="load()">Try again</button></p> }
+  @if (loading()) { <p role="status">Loading public workspaces…</p> }
+  @if (!loading() && !unavailable() && !total()) { <p>No public workspaces match this category.</p> }
   <div class="topic-grid" [class.list-view]="view === 'list'">
     @for (topic of visible(); track topic.id) {
       <article class="topic-card">
-        <img
+        @if (topic.thumbnail) { <img
           [src]="topic.thumbnail"
-          [style.object-position]="
-            topic.photoKey === 'circular' ? 'center bottom' : 'center'
-          "
+
           alt=""
           width="640"
           height="360"
           loading="lazy"
-        />
+        /> }
         <div class="topic-body">
           <p class="topic-category">{{ topic.category }}</p>
-          <h4>{{ topic.name }}</h4>
+          <h4><a [routerLink]="['/public-workspaces', topic.id]">{{ topic.name }}</a></h4>
           <p class="topic-description">{{ topic.description }}</p>
           <p class="source-credit">
             {{ topic.publisher }} ·
-            <a
+            @if (topic.licenseUrl) { <a
               [href]="topic.licenseUrl"
               target="_blank"
               rel="noopener noreferrer"
               referrerpolicy="no-referrer"
               >{{ topic.license
               }}<span class="sr-only"> (opens in a new tab)</span></a
-            >
+            > }
           </p>
-          <a
+          <p><a [routerLink]="['/public-workspaces',topic.id]">View details &amp; summary</a></p>
+          @if (allowCopy) {
+            <p class="subtle">{{ topic.status === 'ready' ? 'Ready to copy' : topic.status === 'failed' ? 'Source unavailable' : topic.status === 'processing' ? 'Processing' : 'Not prepared yet' }}</p>
+            <button type="button" class="button primary" (click)="copy(topic.id)"
+              [disabled]="!!copyBusy() || !topic.canCopy">
+              {{ copyBusy() === topic.id ? 'Copying…' : 'Copy to my workspaces' }}
+            </button>
+          }
+          @if (topic.url) { <a
             class="source-link"
             [href]="topic.url"
             target="_blank"
@@ -69,7 +79,7 @@
               stroke-width="1.8"
             >
               <path d="M6 18 18 6M6 6h12v12" /></svg
-          ></a>
+          ></a> }
         </div>
       </article>
     }
@@ -78,7 +88,7 @@
     <button
       class="button secondary"
       type="button"
-      [disabled]="page() === 1"
+      [disabled]="loading() || page() === 1"
       (click)="goToPage(page() - 1)"
     >
       Previous
@@ -87,14 +97,14 @@
     <button
       class="button secondary"
       type="button"
-      [disabled]="page() === pageCount()"
+      [disabled]="loading() || page() === pageCount()"
       (click)="goToPage(page() + 1)"
     >
       Next
     </button>
   </nav>
   <p class="catalogue-note">
-    Each workspace starts with one openly licensed source.
+    Read each source’s attribution and licence before reusing its content.
     <a routerLink="/credits">Source licences and photo credits</a>.
   </p>
 </div>

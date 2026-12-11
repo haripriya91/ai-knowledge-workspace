@@ -1,0 +1,26 @@
+<main class="public-details">
+  <a routerLink="/dashboard">Your dashboard</a>
+  @if (loading()) { <p role="status">Loading public workspace…</p> }
+  @if (error()) { <p role="alert" class="notice error">{{ error() }}</p> }
+  @if (details(); as item) {
+    <header><h1>{{ item.name }}</h1><p>{{ item.description }}</p></header>
+    @if (item.thumbnail) { <img [src]="item.thumbnail" alt="" width="640" height="360" /> }
+    @for (source of item.sources; track source.id) {
+      <section [attr.aria-label]="source.name">
+        <h2>{{ source.sourceTitle || source.name }}</h2>
+        @if (source.author) { <p>{{ source.author }}</p> }
+        <p>{{ source.publisher }} @if (source.licenseUrl) { · <a [href]="source.licenseUrl" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{ source.license }}</a> }</p>
+        @if (source.url) { <a [href]="source.url" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Read the original article</a> }
+        @if (source.fetchedAt) { <p>Retrieved {{ source.fetchedAt | date:'medium' }}</p> }
+        <p role="status">{{ source.status === 'ready' ? 'Article successfully processed' : source.status === 'failed' ? 'The article could not be prepared. Read it at the original source.' : source.status === 'processing' ? 'This article is being prepared.' : 'This article has not been prepared yet.' }}</p>
+        <h3>Saved AI summary</h3>
+        @if (source.summary) { <p class="subtle">AI-generated adaptation; check important facts against the original. Source attribution and licence above apply to this preview.</p><markdown [data]="source.summary" /> }
+        @else { <p>No completed AI summary is available.</p> }
+      </section>
+    } @empty { <p>No public URL sources have been added to this workspace yet.</p> }
+    <aside class="notice">
+      @if (auth.isLoggedIn()) { <p>To ask questions, make notes or practise, open Public in your dashboard and copy this source into a private workspace.</p><a class="button primary" routerLink="/dashboard" [queryParams]="{tab:'public'}">Explore in your dashboard</a> }
+      @else { <p>Sign in to browse public sources in your dashboard and create your own private copy for chat, notes, flashcards and quizzes.</p><a class="button primary" routerLink="/auth/login" [queryParams]="{returnUrl:'/dashboard?tab=public'}">Sign in to study</a> }
+    </aside>
+  }
+</main>

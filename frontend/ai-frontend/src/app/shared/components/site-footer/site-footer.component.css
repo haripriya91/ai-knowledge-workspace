@@ -12,6 +12,9 @@
   gap: 28px;
 }
 .footer-brand > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   color: var(--ink);
   font-size: 1.15rem;
   font-weight: 700;
@@ -57,3 +60,5 @@
     grid-template-columns: 1fr;
   }
 }
+
+.footer-brand > a img { width: 28px; height: 24px; flex-shrink: 0; object-fit: contain; }

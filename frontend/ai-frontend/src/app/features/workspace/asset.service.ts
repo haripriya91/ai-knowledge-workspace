@@ -21,6 +21,10 @@ export class AssetService {
     return this.http.get<any>(`/api/assets/publicAssets/${workspaceId}`);
   }
 
+  importUrl(workspaceId: string, name: string, url: string) {
+    return this.http.post<any>('/api/url-sources', { workspaceId, name, url });
+  }
+  refreshUrl(id: string) { return this.http.patch<{changed:boolean}>(`/api/url-sources/${id}/refresh`, {}); }
   replace(id: string, file: File) {
     const body = new FormData();
     body.append('file', file);
