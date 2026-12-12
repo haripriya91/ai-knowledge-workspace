@@ -1,4 +1,6 @@
+import { Throttle } from '@nestjs/throttler';
 import {
+  Get,
   Body,
   Controller,
   Post,
@@ -12,9 +14,16 @@ import { JwtAuthGuard } from '../auth/jwt.guard';
 import { AiRequestDto } from './dto/ai-request.dto';
 import { GetUser } from '../auth/get-user.decorator';
 import type { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
+@Throttle({ default: { limit: 12, ttl: 60000 } })
 @Controller('ai')
 export class AiController {
   constructor(private readonly aiService: AiService) {}
+  @Get('usage')
+  @UseGuards(JwtAuthGuard)
+  usage(@GetUser() user: JwtPayload) {
+    return this.aiService.usage(user.userId);
+  }
+
   @Post('process')
   @UseGuards(JwtAuthGuard)
   async processAi(
@@ -75,7 +84,7 @@ export class AiController {
       const message =
         error instanceof HttpException
           ? error.message
-          : 'AI request failed. Check your API configuration and try again.';
+          : 'The AI response could not be completed. Please try again later.';
       send('error', { message });
     } finally {
       clearInterval(heartbeat);

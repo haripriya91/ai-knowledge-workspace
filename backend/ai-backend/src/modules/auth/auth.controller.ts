@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import { Body, Controller, Post, Get, Query, UseGuards } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt.guard';
@@ -14,9 +15,20 @@ export class AuthController {
   // =========================
   // SIGNUP
   // =========================
+  @Get('registration-info')
+  registrationInfo() {
+    return this.authService.registrationInfo();
+  }
+
+  @Throttle({ default: { limit: 3, ttl: 3600000 } })
   @Post('signup')
   signup(@Body() dto: SignupDto) {
-    return this.authService.signup(dto.email, dto.password, dto.name);
+    return this.authService.signup(
+      dto.email,
+      dto.password,
+      dto.name,
+      dto.privacyNoticeVersion,
+    );
   }
 
   // =========================
@@ -30,6 +42,7 @@ export class AuthController {
   // =========================
   // LOGIN
   // =========================
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post('login')
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto.email, dto.password);
@@ -38,6 +51,7 @@ export class AuthController {
   // =========================
   // FORGOT PASSWORD
   // =========================
+  @Throttle({ default: { limit: 3, ttl: 3600000 } })
   @Post('forgot-password')
   forgotPassword(@Body('email') email: string) {
     return this.authService.forgotPassword(email);
@@ -46,6 +60,7 @@ export class AuthController {
   // =========================
   // RESET PASSWORD
   // =========================
+  @Throttle({ default: { limit: 3, ttl: 3600000 } })
   @Post('reset-password')
   resetPassword(
     @Body('token') token: string,

@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { HomeComponent } from './home.component';
@@ -5,9 +7,11 @@ describe('Photographic landing page', () => {
   function create() {
     TestBed.configureTestingModule({
       imports: [HomeComponent],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]),provideHttpClient(),provideHttpClientTesting()],
     });
     const fixture = TestBed.createComponent(HomeComponent);
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController).match(req=>req.url==='/api/workspaces/public/catalogue').forEach(req=>req.flush({items:[],total:0,page:1,pageSize:6,categories:[]}));
     fixture.detectChanges();
     return fixture;
   }
@@ -67,9 +71,13 @@ describe('Photographic landing page', () => {
     ).not.toBeNull();
     f.destroy();
   });
-  it('keeps hero copy within the quiet upper part of the photograph', () => {
+  it('keeps hero copy within the quiet upper part of the photograph', async () => {
     const fixture = create();
     const element = fixture.nativeElement as HTMLElement;
+    // Start layout/font loading before measuring the final headline position.
+    void element.offsetHeight;
+    await document.fonts.ready;
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     const hero = element.querySelector('.photo-hero')!.getBoundingClientRect();
     const copy = element.querySelector('.hero-copy')!.getBoundingClientRect();
     expect(copy.bottom).toBeLessThan(hero.top + hero.height * 0.48);

@@ -1,3 +1,4 @@
+import { ThrottlerStorage } from '@nestjs/throttler';
 import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { json } from 'express';
@@ -48,7 +49,17 @@ describe('Saved notes, document inputs and durable chat', () => {
         ...extra,
       });
   beforeAll(async () => {
+    process.env.AI_USER_DAILY_LIMIT = '100';
     const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(ThrottlerStorage)
+      .useValue({
+        increment: async () => ({
+          totalHits: 1,
+          timeToExpire: 1,
+          isBlocked: false,
+          timeToBlockExpire: 0,
+        }),
+      })
       .overrideProvider(S3Service)
       .useValue(storage)
       .compile();
@@ -97,6 +108,7 @@ describe('Saved notes, document inputs and durable chat', () => {
     ).id;
     provider = jest.spyOn(app.get(AiService) as any, 'client').mockReturnValue({
       messages: {
+        countTokens: jest.fn().mockResolvedValue({ input_tokens: 100 }),
         stream: (params: any, options: any) => {
           prompts.push(params.messages[0].content);
           return {
@@ -133,6 +145,7 @@ describe('Saved notes, document inputs and durable chat', () => {
     sources.push(source);
   });
   afterAll(async () => {
+    delete process.env.AI_USER_DAILY_LIMIT;
     provider?.mockRestore();
     if (db) {
       if (workspace) {

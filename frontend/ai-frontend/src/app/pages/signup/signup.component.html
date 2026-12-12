@@ -1,40 +1,156 @@
-<h1>Create your account</h1>
+<div class="signup-heading">
+  <h1 aria-label="Create your account">
+    Create your
+    <span class="heading-end"
+      >account<app-info-tip class="heading-tip" label="Account information"
+        >Email confirmation isn’t required in this version. Save your password
+        for future sign-ins.
+        @if (policy) {
+          You can use AI features up to {{ policy.dailyLimit }}
+          {{ policy.dailyLimit === 1 ? "time" : "times" }} a day.
+        } @else {
+          Daily AI usage limits apply.
+        }
+      </app-info-tip></span
+    >
+  </h1>
+</div>
 <p class="subtle">A space for your sources, questions and ideas.</p>
-<p class="registration-notice" id="registration-status" role="status">
-  Registration is paused in this local-development version. Existing accounts
-  can still sign in.
-</p>
-<form aria-describedby="registration-status">
-  <fieldset disabled>
-    <legend class="sr-only">
-      Account details — registration currently paused
-    </legend>
-    <label for="signup-name">Your name</label
-    ><input
-      id="signup-name"
-      type="text"
-      autocomplete="name"
-      placeholder="Your name"
-    /><label for="signup-email">Email address</label
-    ><input
-      id="signup-email"
-      type="email"
-      autocomplete="email"
-      placeholder="you@example.com"
-    /><label for="signup-password">Password</label
-    ><input
-      id="signup-password"
-      type="password"
-      autocomplete="new-password"
-    /><button type="button" class="button primary" disabled>
-      Create account
-    </button>
-  </fieldset>
-</form>
-<p class="privacy-copy">
-  Read how your information is handled in the
-  <a routerLink="/privacy">Privacy Notice</a>.
-</p>
+@if (created) {
+  <div role="status" class="registration-notice">
+    <strong>Your account is ready.</strong>
+    <p>Sign in to start your workspace.</p>
+  </div>
+  <a class="button primary" routerLink="/auth/login">Sign in</a>
+} @else {
+  <app-ai-allowance [showNotice]="false" (loaded)="policyLoaded($event)" />
+  @if (error) {
+    <p role="alert" class="registration-error">{{ error }}</p>
+  }
+  <form [formGroup]="form" (ngSubmit)="submit()" [attr.aria-busy]="loading">
+    <fieldset [disabled]="loading">
+      <legend class="sr-only">Account details</legend>
+      <label for="signup-name">Your name (optional)</label
+      ><input
+        id="signup-name"
+        type="text"
+        autocomplete="name"
+        formControlName="name"
+        maxlength="80"
+      />
+      <label for="signup-email">Email address</label
+      ><input
+        id="signup-email"
+        type="email"
+        autocomplete="username"
+        formControlName="email"
+        maxlength="254"
+        required
+        [attr.aria-invalid]="
+          form.controls.email.touched && form.controls.email.invalid
+        "
+      />
+      @if (form.controls.email.touched && form.controls.email.invalid) {
+        <p class="field-error">Enter a valid email address.</p>
+      }
+      <label for="signup-password">Password</label
+      ><input
+        id="signup-password"
+        type="password"
+        autocomplete="new-password"
+        formControlName="password"
+        minlength="12"
+        maxlength="72"
+        aria-describedby="password-help"
+        required
+      />
+      <p class="field-help" id="password-help">
+        Use a unique password with at least 12 characters.
+      </p>
+      <label for="signup-confirm">Confirm password</label
+      ><input
+        id="signup-confirm"
+        type="password"
+        autocomplete="new-password"
+        formControlName="confirmPassword"
+        maxlength="72"
+        required
+      />
+      <button
+        type="submit"
+        class="button primary"
+        [disabled]="
+          form.invalid ||
+          loading ||
+          !policy?.privacyNoticeVersion ||
+          !policy?.registrationEnabled
+        "
+      >
+        Review and create account
+      </button>
+    </fieldset>
+  </form>
+  <dialog
+    #privacyDialog
+    class="privacy-dialog"
+    aria-labelledby="privacy-review-title"
+    (cancel)="dialogCancel($event)"
+  >
+    <h2 id="privacy-review-title">Review before creating your account</h2>
+    <p>
+      Please read our
+      <a routerLink="/privacy" target="_blank" rel="noopener"
+        >Privacy Notice <span class="sr-only">(opens in a new tab)</span></a
+      >
+      to understand how your information is used.
+    </p>
+    <ul>
+      <li>
+        Your account and learning materials are stored in your workspaces.
+      </li>
+      <li>
+        When you use AI, relevant source text and questions are sent to
+        Anthropic to generate an answer.
+      </li>
+      <li>
+        You can use AI up to {{ policy?.dailyLimit }}
+        {{ policy?.dailyLimit === 1 ? "time" : "times" }} a day.
+      </li>
+    </ul>
+    <label class="privacy-check"
+      ><input
+        #privacyCheck
+        type="checkbox"
+        [checked]="privacyAcknowledged"
+        (change)="privacyAcknowledged = privacyCheck.checked"
+        [disabled]="loading"
+      />
+      <span
+        >I have read the Privacy Notice and understand the daily AI limit.</span
+      ></label
+    >
+    @if (error) {
+      <p class="registration-error" role="alert">{{ error }}</p>
+    }
+    <div class="dialog-actions">
+      <button
+        type="button"
+        class="button secondary"
+        (click)="cancelReview()"
+        [disabled]="loading"
+      >
+        Back</button
+      ><button
+        type="button"
+        class="button primary"
+        (click)="confirmRegistration()"
+        [disabled]="!privacyAcknowledged || loading"
+      >
+        {{ loading ? "Creating account…" : "Create account" }}
+      </button>
+    </div>
+  </dialog>
+}
 <p class="sign-in-link">
   Already have an account? <a routerLink="/auth/login">Sign in</a>
 </p>

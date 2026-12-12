@@ -11,6 +11,7 @@ export interface SourceInput {
   file?: File;
   name: string;
   text?: string;
+  url?: string;
 }
 @Component({
   selector: 'app-upload-source',
@@ -24,10 +25,11 @@ export class UploadSourceComponent implements AfterViewInit {
   @Input() serverError = '';
   @Output() close = new EventEmitter<void>();
   @Output() upload = new EventEmitter<SourceInput>();
-  mode: 'file' | 'text' = 'file';
+  mode: 'file' | 'text' | 'url' = 'file';
   file: File | null = null;
   name = '';
   text = '';
+  url = '';
   error = '';
   ngAfterViewInit() {
     this.dialog.nativeElement.showModal();
@@ -49,7 +51,13 @@ export class UploadSourceComponent implements AfterViewInit {
   }
   submit() {
     if (this.busy) return;
-    if (this.mode === 'text') {
+    if (this.mode === 'url') {
+      try {
+        const address = new URL(this.url);
+        if (address.protocol !== 'https:' || address.username || address.password || this.url.length > 2048) throw new Error();
+      } catch { this.error = 'Enter a public HTTPS article URL without login credentials.'; return; }
+      this.upload.emit({ name: this.name.trim(), url: this.url.trim() });
+    } else if (this.mode === 'text') {
       if (!this.text.trim() || this.text.length > 120000) {
         this.error = 'Enter between 1 and 120,000 characters.';
         return;

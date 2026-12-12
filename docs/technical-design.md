@@ -1,207 +1,29 @@
-1. Project Overview
---------------------------------------
+# Technical design
 
-    Name: AI Knowledge Workspace
-    Type: AI-powered personal knowledge management system
-    Users: Students, professionals, lifelong learners
+AI Knowledge Workspace organises documents, pasted text and public articles into private study workspaces. Angular 19 and NestJS 11 use TypeScript across the interface and API.
 
-    Core idea:
-    Users store learning materials (PDFs, links, images) and interact with them using AI (Q&A, summaries, flashcards, quizzes).
+## Components
 
-Goal
---------------------------------------
+| Layer | Responsibility |
+| --- | --- |
+| Angular | Authentication UI, workspace/source state, streaming, notes and study interactions |
+| NestJS Auth | Password login, account policy, privacy acknowledgement and JWT validation |
+| Workspace/access services | Membership and source permission checks |
+| Asset and URL services | Bounded extraction, source snapshots, attribution and storage lifecycle |
+| AI services | Action prompts, token counting, generation, structured validation and response caching |
+| Study-data services | Private notes and source-version conversations |
+| PostgreSQL/Prisma | Accounts, workspace memberships, sources, notes, messages, study caches and usage records |
+| AWS S3 | Private uploaded originals and short-lived authorised download links |
+| Anthropic Claude | Requested summaries, Q&A, flashcards and quizzes |
 
+## Generation and persistence
 
-Build a real-world, company-style AI Workspace Platform where users can:
+Permissions are checked before source/cache access. Compatible completed results are reused. New generation counts the full prompt and atomically reserves allowance before the provider call. Source changes create new versions, isolate conversation context and invalidate incompatible caches. The current context strategy is whole-source prompting; retrieval and verified page citations are planned.
 
-    View public workspaces without logging in
-    Create and manage private workspaces after login
-    Use AI features inside workspaces (content generation, summaries, etc.)
-    Upload files (stored in AWS S3)
+## Account and usage policy
 
-This project is designed to simulate a real company product with:
+Registration presents API-supplied allowances and requires acknowledgement of the current Privacy Notice version. Passwords are hashed; email ownership remains unverified. New tokens expire after one hour. Daily user allowances, a shared monthly reservation budget and generation concurrency are enforced in PostgreSQL. HTTP throttling is separate and currently process-local.
 
-    Clear separation of frontend, backend, and AI modules
-    Secure authentication & authorization
-    Cloud storage (AWS S3)
-    Well-structured GitHub backlog (epics, user stories, tasks)
+## Delivery
 
-2. High-Level Architecture
---------------------------------------
-
-    Frontend (Angular)
-            ↓
-    Backend (NestJS API)
-        - Auth Module (JWT)
-        - User Module
-        - Workspace Module
-        - File Module
-        - AI Module
-            |
-            | Prisma ORM
-            v
-    PostgreSQL (core data- Docker)
-    MongoDB (AI & content)
-    AWS S3 (File Storage)
-    AI Provider (LLM)
-
-3. Technology Stack
---------------------------------------
-
-    Frontend
-
-    - Angular
-    - TypeScript
-    - Tailwind CSS
-    - Auth via JWT (stored securely)
-
-    Backend
-
-    - NestJS
-    - Prisma ORM
-    - PostgreSQL (Docker)
-    - MongoDB (for AI logs / unstructured data – optional)
-    - JWT Authentication
-
-    Cloud & DevOps
-
-    - AWS S3 (file storage)
-    - AWS IAM (permissions)
-    - Docker & Docker Compose
-    - GitHub Actions (workflow)
-
-    AI Layer (Phase 2)
-
-    - OpenAI API / LLM provider
-    - Prompt templates
-    - Workspace-based AI context
-
-4. Authentication & Authorization Design
---------------------------------------
-
-    4.1 Auth Strategy
-    --------------------------------------
-
-    - JWT-based authentication
-    - Access Token (short-lived)
-    - Refresh Token (optional – Phase 2)
-
-    4.2 Access Rules
-    -----------------
-
-    ------------------------------------------------------------------
-    | Feature	                | Logged Out	|   Logged In        |
-    ------------------------------------------------------------------
-    | View public workspaces	|     ✅        |     	✅          |
-    | Create workspace	        |     ❌	       |        ✅          |
-    | View private workspace	|     ❌	       |  ✅ (owner/member) |
-    | Upload files	            |     ❌	       |        ✅          |
-    | Use AI tools	            |     ❌	       |        ✅          |
-    ------------------------------------------------------------------
-
-
-5. Data Model (High-Level)
- -----------------------------
-
-User
-
-id
-email
-passwordHash
-createdAt
-
-Workspace
-
-id
-name
-description
-visibility (PUBLIC / PRIVATE)
-ownerId
-createdAt
-
-WorkspaceMember
-
-id
-userId
-workspaceId
-role (OWNER / MEMBER)
-
-File
-
-id
-workspaceId
-s3Key
-fileName
-mimeType
-uploadedAt
-
-6. API Design (Initial)
- -----------------------------
- 
-Public APIs (No Auth)
-
-    GET /workspaces/public
-
-Auth APIs
-
-    POST /auth/signup
-    POST /auth/login
-
-Workspace APIs
-
-    POST /workspaces (auth)
-    GET /workspaces/:id (auth + access check)
-
-File APIs
-
-    POST /files/upload (auth)
-
-GENERAL DESIGN & WIREFRAMES (TEXT-BASED)
-
-
-1. Public Landing / Dashboard (No login)
---------------------------------------
- AI Knowledge Workspace
---------------------------------------
- Explore Public Workspaces
-
- [ German A2 Study ]
- [ Frontend Interview Prep ]
- [ AI Basics ]
-
- Login | Sign Up
---------------------------------------
-
-API:
-GET /api/workspaces/public
-
-2. Auth Screens
-Login
-Email
-Password
-[ Login ]
-
-Sign Up
-Email
-Password
-[ Create Account ]
-
-3. Private Dashboard (After login)
---------------------------------------
- Sidebar        | Main Area
---------------------------------------
- Workspaces     | My Workspaces
- Collections    | + Create Workspace
- AI Assistant   |
---------------------------------------
-
-4. Workspace Detail View
---------------------------------------
- Assets | Content | AI Panel
---------------------------------------
- PDFs   | Viewer  | Ask AI
- Links  |         | Summarize
- Notes  |         | Flashcards
- videos |         | quizes etc
---------------------------------------
-
+The repository includes Docker build definitions, Compose configuration, checked-in migrations and GitHub Actions for builds and unit/database HTTP tests. Environment-specific runtime settings configure the public frontend origin, secrets, database, storage and provider access. See the [README](../README.md) for setup and [acceptance checks](MANUAL_ACCEPTANCE.md) for release verification.

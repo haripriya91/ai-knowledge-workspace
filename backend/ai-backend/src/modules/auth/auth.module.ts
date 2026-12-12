@@ -11,7 +11,7 @@ import { MailModule } from '../mail/mail.module';
     JwtModule.registerAsync({
       useFactory: () => ({
         secret: jwtSecret(),
-        signOptions: { expiresIn: '1d' },
+        signOptions: { expiresIn: '1h' },
       }),
     }),
     MailModule,

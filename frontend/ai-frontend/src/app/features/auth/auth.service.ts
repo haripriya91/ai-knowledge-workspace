@@ -89,14 +89,20 @@ export class AuthService {
           if (state !== 'authenticated')
             throw new Error(
               state === 'unavailable'
-                ? 'Cannot verify your session. Check the backend connection and retry.'
+                ? 'We could not check your session. Please try again.'
                 : 'Login session could not be verified.',
             );
           return this.user();
         }),
       );
   }
-  signup(data: { name: string; email: string; password: string }) {
+  signup(data: {
+    name: string;
+    email: string;
+    password: string;
+    privacyAcknowledged: true;
+    privacyNoticeVersion: string;
+  }) {
     return this.http.post('/api/auth/signup', data);
   }
   getProfile() {

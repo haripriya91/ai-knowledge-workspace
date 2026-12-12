@@ -16,7 +16,7 @@ export class S3Service {
   private get bucket(): string {
     if (!process.env.AWS_S3_BUCKET)
       throw new ServiceUnavailableException(
-        'Set AWS_S3_BUCKET and local AWS credentials/profile to use PDF storage.',
+        'Document storage is temporarily unavailable. Please try again later.',
       );
     return process.env.AWS_S3_BUCKET;
   }

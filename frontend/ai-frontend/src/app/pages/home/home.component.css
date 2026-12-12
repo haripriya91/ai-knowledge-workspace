@@ -374,6 +374,7 @@
 }
 @media (max-width: 767px) {
   .photo-hero {
+    height: clamp(560px, 74svh, 680px);
     min-height: 560px;
   }
   .hero-image {
