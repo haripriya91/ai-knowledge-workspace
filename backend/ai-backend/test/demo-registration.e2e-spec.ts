@@ -31,7 +31,12 @@ describe('Demo registration and spending (real PostgreSQL)', () => {
   const signup = (suffix: string) =>
     request(app.getHttpServer())
       .post('/api/auth/signup')
-      .send({ email: email(suffix), password: 'registration-passphrase' });
+      .send({
+        email: email(suffix),
+        password: 'registration-passphrase',
+        privacyAcknowledged: true,
+        privacyNoticeVersion: '2026-12-11',
+      });
   async function actor() {
     const id = prefix + '-' + randomUUID();
     actors.push(id);
@@ -84,6 +89,8 @@ describe('Demo registration and spending (real PostgreSQL)', () => {
     created.push(user.id);
     expect(user.isActive).toBe(true);
     expect(user.emailVerified).toBe(false);
+    expect(user.privacyNoticeVersion).toBe('2026-12-11');
+    expect(user.privacyAcknowledgedAt).toBeInstanceOf(Date);
     expect(await bcrypt.compare('registration-passphrase', user.password)).toBe(
       true,
     );
@@ -93,6 +100,8 @@ describe('Demo registration and spending (real PostgreSQL)', () => {
       .send({
         email: ' ' + email('normal').toUpperCase() + ' ',
         password: 'registration-passphrase',
+        privacyAcknowledged: true,
+        privacyNoticeVersion: '2026-12-11',
       })
       .expect(201);
     const payload = JSON.parse(
@@ -128,6 +137,39 @@ describe('Demo registration and spending (real PostgreSQL)', () => {
       .get('/api/auth/activate?token=legacy')
       .expect(503);
   });
+  it('requires privacy acknowledgement and the current notice version before registration', async () => {
+    const before = await db.user.count();
+    for (const extra of [
+      {},
+      { privacyAcknowledged: false, privacyNoticeVersion: '2026-12-11' },
+      { privacyAcknowledged: true, privacyNoticeVersion: 'old' },
+    ])
+      await request(app.getHttpServer())
+        .post('/api/auth/signup')
+        .send({
+          email: email('privacy'),
+          password: 'registration-passphrase',
+          ...extra,
+        })
+        .expect(400);
+    expect(await db.user.count()).toBe(before);
+    const policy = await request(app.getHttpServer())
+      .get('/api/auth/registration-info')
+      .expect(200);
+    expect(policy.body.privacyNoticeVersion).toBe('2026-12-11');
+    expect(policy.body.dailyLimit).toBe(3);
+    expect(policy.body.password).toBeUndefined();
+    const login = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ email: email('normal'), password: 'registration-passphrase' })
+      .expect(201);
+    const usage = await request(app.getHttpServer())
+      .get('/api/ai/usage')
+      .set('Authorization', 'Bearer ' + login.body.accessToken)
+      .expect(200);
+    expect(usage.body.remaining).toBe(3);
+    await request(app.getHttpServer()).get('/api/ai/usage').expect(401);
+  });
   it('does not exceed account capacity under concurrent signups', async () => {
     const count = await db.user.count();
     process.env.DEMO_MAX_USERS = String(count + 1);
@@ -147,6 +189,8 @@ describe('Demo registration and spending (real PostgreSQL)', () => {
         .send({
           email: email('race').toUpperCase(),
           password: 'registration-passphrase',
+          privacyAcknowledged: true,
+          privacyNoticeVersion: '2026-12-11',
         }),
     ]);
     expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
@@ -171,8 +215,12 @@ describe('Demo registration and spending (real PostgreSQL)', () => {
     expect(
       await db.demoAiUsage.count({ where: { actorId: { in: [a, b] } } }),
     ).toBe(1);
-    const winner = (results.find(r=>r.status==='fulfilled') as PromiseFulfilledResult<any>).value;
-    await budget.finish(winner.id,'complete');
+    const winner = (
+      results.find(
+        (r) => r.status === 'fulfilled',
+      ) as PromiseFulfilledResult<any>
+    ).value;
+    await budget.finish(winner.id, 'complete');
     process.env.AI_MONTHLY_BUDGET_MICRO_USD = '1000000';
   });
   it('preserves failed-call charges, enforces daily quota and resumes the next UTC day', async () => {
@@ -214,12 +262,17 @@ describe('Demo registration and spending (real PostgreSQL)', () => {
     await budget.finish(next.id, 'complete');
   });
   it('bounds global concurrency across four independent actors', async () => {
-    const ids = await Promise.all([actor(),actor(),actor(),actor()]);
-    const results = await Promise.allSettled(ids.map(id=>new DemoBudgetService(db).reserve(id,100,10)));
-    const accepted = results.filter((r): r is PromiseFulfilledResult<any> => r.status === 'fulfilled');
+    const ids = await Promise.all([actor(), actor(), actor(), actor()]);
+    const results = await Promise.allSettled(
+      ids.map((id) => new DemoBudgetService(db).reserve(id, 100, 10)),
+    );
+    const accepted = results.filter(
+      (r): r is PromiseFulfilledResult<any> => r.status === 'fulfilled',
+    );
     expect(accepted).toHaveLength(3);
-    expect(results.filter(r=>r.status==='rejected')).toHaveLength(1);
-    for (const result of accepted) await budget.finish(result.value.id,'complete');
+    expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1);
+    for (const result of accepted)
+      await budget.finish(result.value.id, 'complete');
   });
   it('returns friendly limits over both JSON and SSE without generating', async () => {
     const user = await db.user.findUniqueOrThrow({
@@ -227,7 +280,12 @@ describe('Demo registration and spending (real PostgreSQL)', () => {
     });
     const login = await request(app.getHttpServer())
       .post('/api/auth/login')
-      .send({ email: user.email, password: 'registration-passphrase' })
+      .send({
+        email: user.email,
+        password: 'registration-passphrase',
+        privacyAcknowledged: true,
+        privacyNoticeVersion: '2026-12-11',
+      })
       .expect(201);
     const auth = { Authorization: 'Bearer ' + login.body.accessToken };
     const workspace = await db.workspace.create({
@@ -265,18 +323,18 @@ describe('Demo registration and spending (real PostgreSQL)', () => {
         .set(auth)
         .send(body)
         .expect(429);
-      expect(json.body.code).toBe('demo_limit_reached');
+      expect(json.body.code).toBe('ai_limit_reached');
       const sse = await request(app.getHttpServer())
         .post('/api/ai/stream')
         .set(auth)
         .send(body)
         .expect(200);
       expect(sse.text).toContain('event: error');
-      expect(sse.text).toContain('Demo AI limit reached');
+      expect(sse.text).toContain('usage limit');
       expect(sse.text).not.toContain('event: done');
       await expect(
         app.get(AiService).preparePublicSummary('Public source text'),
-      ).rejects.toThrow('Demo AI limit');
+      ).rejects.toThrow('usage limit');
       expect(messages.stream).not.toHaveBeenCalled();
       expect(messages.create).not.toHaveBeenCalled();
     } finally {
@@ -324,9 +382,7 @@ describe('Demo registration and spending (real PostgreSQL)', () => {
       });
       expect(result.data).toBe('Saved result');
       expect(provider).not.toHaveBeenCalled();
-      await expect(budget.reserve(user.id, 100, 10)).rejects.toThrow(
-        'disabled',
-      );
+      await expect(budget.reserve(user.id, 100, 10)).rejects.toThrow('paused');
     } finally {
       process.env.AI_GENERATION_ENABLED = 'true';
       provider.mockRestore();

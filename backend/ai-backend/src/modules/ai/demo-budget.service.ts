@@ -4,24 +4,37 @@ import {
   ServiceUnavailableException,
   BadRequestException,
 } from '@nestjs/common';
+import { accountPolicy } from '../../common/account-policy';
 import { PrismaService } from '../prisma/prisma.service';
 import { integerSetting, flagSetting } from '../../common/demo-config';
 
 @Injectable()
 export class DemoBudgetService {
   constructor(private readonly prisma: PrismaService) {}
+  async usage(userId: string) {
+    const policy = accountPolicy();
+    const used = await this.prisma.demoAiUsage.count({
+      where: { actorId: userId, day: new Date().toISOString().slice(0, 10) },
+    });
+    return {
+      dailyLimit: policy.dailyLimit,
+      remaining: Math.max(0, policy.dailyLimit - used),
+      resetAt: policy.resetAt,
+      inputTokenLimit: policy.inputTokenLimit,
+    };
+  }
   model() {
     const model = process.env.CLAUDE_MODEL || 'claude-haiku-4-5';
     if (!['claude-haiku-4-5', 'claude-haiku-4-5-20251001'].includes(model))
       throw new ServiceUnavailableException(
-        'Only the configured Haiku 4.5 demo model is allowed.',
+        'AI generation currently supports the configured Haiku 4.5 model.',
       );
     return model;
   }
   enabled() {
     if (!flagSetting('AI_GENERATION_ENABLED'))
       this.limit(
-        'New AI generation is disabled for this demo. Saved results remain available.',
+        'New AI responses are temporarily paused. You can still open existing summaries, flashcards and quizzes.',
       );
   }
   inputLimit() {
@@ -34,9 +47,9 @@ export class DemoBudgetService {
     );
   }
   private limit(
-    message = 'Demo AI limit reached. Saved results and public previews remain available.',
+    message = 'AI is temporarily unavailable because the usage limit has been reached. You can still read your sources and use your existing study material.',
   ): never {
-    throw new HttpException({ code: 'demo_limit_reached', message }, 429);
+    throw new HttpException({ code: 'ai_limit_reached', message }, 429);
   }
   async reserve(actorId: string, inputTokens: number, maxOutput: number) {
     this.enabled();
@@ -46,7 +59,7 @@ export class DemoBudgetService {
       inputTokens > this.inputLimit()
     )
       throw new BadRequestException(
-        'This request exceeds the demo input-token limit. Use a shorter source or question.',
+        'This request exceeds the AI input limit. Use a shorter source or question.',
       );
     const now = new Date(),
       month = now.toISOString().slice(0, 7),
@@ -78,7 +91,7 @@ export class DemoBudgetService {
         )
       )
         this.limit(
-          'Your daily demo AI allowance is used. Try again after 00:00 UTC; saved results remain available.',
+          'You have reached your daily AI limit. Check your workspaces for the reset time. You can still read your sources and use your existing study material.',
         );
       // Stale reservations do not hold concurrency forever, but still consume their full budget.
       const active = {

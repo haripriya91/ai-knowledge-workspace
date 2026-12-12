@@ -9,6 +9,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { MailService } from '../mail/mail.service';
+import {
+  accountPolicy,
+  PRIVACY_NOTICE_VERSION,
+} from '../../common/account-policy';
 import { integerSetting, registrationEnabled } from '../../common/demo-config';
 
 @Injectable()
@@ -21,7 +25,19 @@ export class AuthService {
   private email(value: string) {
     return value.trim().toLowerCase();
   }
-  async signup(email: string, password: string, name?: string) {
+  registrationInfo() {
+    return accountPolicy();
+  }
+  async signup(
+    email: string,
+    password: string,
+    name?: string,
+    privacyNoticeVersion = PRIVACY_NOTICE_VERSION,
+  ) {
+    if (privacyNoticeVersion !== PRIVACY_NOTICE_VERSION)
+      throw new BadRequestException(
+        'Please review the current Privacy Notice before creating your account.',
+      );
     if (!registrationEnabled())
       throw new ServiceUnavailableException(
         'Registration is temporarily closed. Public previews remain available.',
@@ -42,7 +58,7 @@ export class AuthService {
           );
         if ((await tx.user.count()) >= integerSetting('DEMO_MAX_USERS', 50))
           throw new ServiceUnavailableException(
-            'This portfolio demo has reached its account limit. Public previews remain available.',
+            'Registration has reached its current capacity. You can still explore public workspaces.',
           );
         await tx.user.create({
           data: {
@@ -51,6 +67,8 @@ export class AuthService {
             name: name?.trim() || null,
             isActive: true,
             emailVerified: false,
+            privacyNoticeVersion,
+            privacyAcknowledgedAt: new Date(),
           },
         });
       });
@@ -62,25 +80,24 @@ export class AuthService {
       throw error;
     }
     return {
-      message:
-        'Account created. You can now sign in. Email verification and password recovery are unavailable in this demo.',
+      message: 'Your account is ready. Sign in to start learning.',
       emailVerified: false,
     };
   }
   // Deliberately unavailable, including for previously issued tokens.
   async activate(_token: string) {
     throw new ServiceUnavailableException(
-      'Email verification is unavailable in this demo.',
+      'Email confirmation is not required to start using your account.',
     );
   }
   async forgotPassword(_email: string) {
     throw new ServiceUnavailableException(
-      'Password recovery is unavailable in this demo. Keep your password safe.',
+      'Password recovery is being developed. Keep your password safe.',
     );
   }
   async resetPassword(_token: string, _password: string) {
     throw new ServiceUnavailableException(
-      'Password recovery is unavailable in this demo.',
+      'Password recovery is being developed. Keep your password safe.',
     );
   }
   async login(email: string, password: string) {

@@ -1,0 +1,47 @@
+:host {
+  display: block;
+  margin: 16px 0;
+}
+.allowance {
+  padding: 10px 12px;
+  border: 1px solid var(--line, #d6e0e5);
+  border-radius: 8px;
+  background: var(--tint, #f3f8fa);
+  color: var(--text, #203b49);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.allowance-top {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.allowance p {
+  margin: 2px 0 0;
+  color: var(--muted, #526570);
+  font-size: 0.82rem;
+}
+.remaining {
+  white-space: normal;
+}
+.text-button {
+  text-decoration: underline;
+  font: inherit;
+  color: var(--accent);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+:host.fetch-only {
+  display: none;
+  margin: 0;
+}
+.remaining {
+  display: block;
+}
+.lookup-error {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}

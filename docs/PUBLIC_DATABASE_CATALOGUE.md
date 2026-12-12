@@ -1,4 +1,6 @@
-# Database-backed public workspaces
+# Public workspace database management
+
+Public workspaces use Workspace.isPublic and Asset.isPublic. Catalogue metadata, attribution, extraction status, article text and completed summaries are read from PostgreSQL.
 
 ## Structure
 
@@ -13,30 +15,11 @@ Private workspaces remain isPublic=false and membership-protected. Public listin
 
 The earlier PublicSource table was redundant. Migration 20261209230000_public_workspaces_in_db inserts the initial 18 workspace/source records, transfers previously prepared text/summaries/status/retrieval timestamps into their related Assets, and then removes public_sources inside the same transaction. Unknown legacy snapshot slugs are transferred too. Existing matching public URL workspaces are reused where possible. Private workspaces, copies, notes and chats are preserved.
 
-The initial 18 entries occur only as one-time migration seed data. No frontend or backend runtime imports a topic/category array. Future listing edits and additions use the database; no source-code edit/redeployment is needed for metadata changes. Old frontend/backend catalogue data files are deleted by the installer.
+The initial 18 entries occur only as one-time migration seed data. No frontend or backend runtime imports a topic/category array. Future listing edits and additions use the database; no source-code edit/redeployment is needed for metadata changes. 
 
-## Upgrade
+## Schema management
 
-Apply this correction after the preceding URL/Public update. Back up PostgreSQL and stop both servers. Keep your existing .env and database volume. Apply the source patch, then from backend/ai-backend:
-
-```bash
-npx prisma generate --config=./prisma.config.ts
-npx prisma migrate deploy --config=./prisma.config.ts
-npm run test:ci
-npm run build
-npm run start:dev
-```
-
-No new dependencies are added by this correction. Do not run migrate reset, db push or remove volumes. Do not edit/delete old migration files or manually drop public_sources. Stop if migration fails; its transfer/drop is transactional. The migration itself does not fetch URLs or call Claude.
-
-Frontend, in a second terminal:
-
-```bash
-cd frontend/ai-frontend
-npm test -- --watch=false --browsers=ChromeHeadless
-npm run build
-npm start
-```
+Apply checked-in migrations with `npx prisma migrate deploy` after a database backup. Migration 20261209230000_public_workspaces_in_db seeds the catalogue and preserves prepared public snapshots while consolidating data into Workspace/Asset records. Schema management does not fetch publishers or generate AI summaries.
 
 ## View/manage entries in Studio
 
@@ -51,7 +34,7 @@ Open http://localhost:5555 and select Workspace, filtering isPublic=true. All 18
 To add a new public entry:
 
 1. Create a Workspace with name and isPublic=true. Optionally add description/category/thumbnail. slug is an optional unique identifier such as javascript-closures. publicOrder controls sorting; initial entries use 0–17, newly created records default to 1000 and sort later. Workspace IDs also work in URLs/commands when no slug exists.
-2. Add a related Asset with workspaceId set to that workspace, name, type=url, a public HTTPS url and isPublic=true. Leave userId empty for an operator-managed public source. Add the actual publisher and applicable licence/attribution. Do not claim a licence you have not checked.
+2. Add a related Asset with workspaceId set to that workspace, name, type=url, a public HTTPS url and isPublic=true. Leave userId empty for an operator-managed public source. Add the actual publisher and applicable licence/attribution. Record verified licence information and preserve publisher attribution.
 3. Leave processingStatus=unprocessed and extracted fields/caches empty. You can add multiple published URL sources to the same workspace. All must be ready for copying.
 4. Save the records. Reload the catalogue or select the new category: the API now returns this workspace. The source remains link-only until prepared.
 5. Run preparation using its saved workspace ID or slug:
@@ -89,6 +72,6 @@ Legacy /api/public-catalogue paths remain aliases for compatibility, but use the
 - Guest details remain read-only. Copy is offered only from signed-in Dashboard → Public. Copies are private and independent across accounts.
 - Private workspaces and hidden assets do not appear in list/details/credits/copies.
 - Change a prepared source URL: its old summary is hidden until preparation succeeds again.
-- Public preparation still obeys the safe URL policy in URL_PUBLIC_FEATURES.md. Registration remains unchanged.
+- Public preparation still obeys the safe URL policy in URL_PUBLIC_FEATURES.md. Registration and usage allowances are described in ACCOUNT_REGISTRATION.md.
 
 For failed entries, `npm run public:prepare -- failed --summary` retries only currently failed public workspaces. Long-article extraction and provider token checks are described in [long URL handling](LONG_URL_HANDLING.md).

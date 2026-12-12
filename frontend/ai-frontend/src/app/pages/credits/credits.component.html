@@ -8,9 +8,9 @@
     <h2>Public learning sources</h2>
     <p>
       The catalogue contains original short descriptions and links to the listed
-      articles. Prepared sources can include extracted text and AI summaries. The
-      licence shown below applies to the source’s text; embedded photographs,
-      videos, code and trademarks may have separate terms.
+      articles. Prepared sources can include extracted text and AI summaries.
+      The licence shown below applies to the source’s text; embedded
+      photographs, videos, code and trademarks may have separate terms.
     </p>
     <p>
       Wikipedia and Wikivoyage text uses CC BY-SA 4.0, subject to page-specific
@@ -20,7 +20,12 @@
       and the applicable licence conditions, including ShareAlike where
       relevant.
     </p>
-    @if (error) { <p role="alert">Source credits could not be loaded. Attribution is also shown on each public details page.</p> }
+    @if (error) {
+      <p role="alert">
+        Source credits could not be loaded. Attribution is also shown on each
+        public details page.
+      </p>
+    }
     <div class="legal-table">
       <table>
         <caption class="sr-only">
@@ -103,9 +108,9 @@
         referrerpolicy="no-referrer"
         >Unsplash License</a
       >
-      when checked. They are served locally with the application, resized and
-      cropped for thumbnails. The photographs illustrate the topic and are not
-      supplied by, or endorsed by, the article publishers.
+      when checked. They are served with the application, resized and cropped
+      for thumbnails. The photographs illustrate the topic and are not supplied
+      by, or endorsed by, the article publishers.
     </p>
     <div class="credit-grid">
       @for (photo of photos; track photo.key) {
@@ -151,8 +156,8 @@
       the
       <a href="assets/fonts/OFL.txt" target="_blank" rel="noopener noreferrer"
         >SIL Open Font License 1.1</a
-      >. Font files are served locally; no Google Fonts request is made when you
-      view the site.
+      >. Font files are served with the application; no Google Fonts request is
+      made when you view the site.
     </p>
   </section>
   <p>

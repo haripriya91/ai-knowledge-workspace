@@ -39,10 +39,13 @@ export class AiService {
     private readonly history: ChatHistoryService,
     private readonly budget: DemoBudgetService,
   ) {}
+  usage(userId: string) {
+    return this.budget.usage(userId);
+  }
   private client() {
     if (!process.env.CLAUDE_API_KEY)
       throw new ServiceUnavailableException(
-        'Set CLAUDE_API_KEY in the backend .env to use AI tools.',
+        'AI responses are temporarily unavailable. Please try again later.',
       );
     return new Anthropic({
       apiKey: process.env.CLAUDE_API_KEY,
@@ -134,7 +137,7 @@ export class AiService {
       );
     if (inputTokens > this.budget.inputLimit())
       throw new BadRequestException(
-        `This request uses ${inputTokens} input tokens, exceeding the demo limit of ${this.budget.inputLimit()}. Use a shorter source. No generation was started.`,
+        `This request uses ${inputTokens} input tokens, exceeding the AI input limit of ${this.budget.inputLimit()}. Use a shorter source. No generation was started.`,
       );
     return inputTokens;
   }

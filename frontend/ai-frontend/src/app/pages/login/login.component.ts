@@ -48,7 +48,7 @@ export class LoginComponent {
         this.error =
           err.error?.message ||
           err.message ||
-          'Login failed. Check the backend connection.';
+          'Unable to sign in. Please check your connection and try again.';
         this.loading = false;
       },
     });

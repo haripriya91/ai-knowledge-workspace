@@ -71,9 +71,13 @@ describe('Photographic landing page', () => {
     ).not.toBeNull();
     f.destroy();
   });
-  it('keeps hero copy within the quiet upper part of the photograph', () => {
+  it('keeps hero copy within the quiet upper part of the photograph', async () => {
     const fixture = create();
     const element = fixture.nativeElement as HTMLElement;
+    // Start layout/font loading before measuring the final headline position.
+    void element.offsetHeight;
+    await document.fonts.ready;
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     const hero = element.querySelector('.photo-hero')!.getBoundingClientRect();
     const copy = element.querySelector('.hero-copy')!.getBoundingClientRect();
     expect(copy.bottom).toBeLessThan(hero.top + hero.height * 0.48);

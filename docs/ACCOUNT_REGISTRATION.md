@@ -1,18 +1,28 @@
-# Demo registration and AI usage controls
+# Registration and AI allowances
 
-This release enables email/password registration without email verification, Google sign-in or an email provider. Existing users/workspaces remain in place. Legacy inactive accounts stay inactive and require an operator decision; this patch does not activate them automatically. A fresh registration creates an active account with `emailVerified=false`. An active account does not prove email ownership. Never automatically merge a future social-login identity with an existing unverified account based only on its email.
+Registration supports email/password registration without email verification, Google sign-in or an email provider. Existing users/workspaces remain in place. Legacy inactive accounts stay inactive and require an operator decision; inactive accounts are not automatically activated. A fresh registration creates an active account with `emailVerified=false`. An active account does not prove email ownership. Never automatically merge a future social-login identity with an existing unverified account based only on its email.
 
 ## User experience
 
-Register with an optional name, email and a unique password/passphrase of at least 12 characters. Passwords are limited to 72 UTF-8 bytes because bcrypt truncates longer inputs. Confirm the password in the interface, then sign in. Email addresses are trimmed and lowercased on the server. Passwords use bcrypt cost 12. Existing hashes continue to work.
+Register with an optional name, email and a unique password/passphrase of at least 12 characters. The account-information icon supports hover, keyboard focus and touch. The daily limit is loaded from the API and shown in the heading tooltip during signup, with no separate registration banner. A Privacy Notice review dialog requires acknowledgement before submission; the API validates the acknowledgement and notice version. The user record stores its time and version, without treating this acknowledgement as marketing consent. Passwords are limited to 72 UTF-8 bytes because bcrypt truncates longer inputs. Confirm the password in the interface, then sign in. Email addresses are trimmed and lowercased on the server. Passwords use bcrypt cost 12. Existing hashes continue to work.
 
-Activation, forgot-password and reset-password endpoints intentionally return unavailable. No activation or recovery messages are sent, including when MAIL_ENABLED is true. Do not promise password recovery. Users must keep their password safe. There are no recovery codes in this release.
+Activation, forgot-password and reset-password endpoints intentionally return unavailable. No activation or recovery messages are sent, including when MAIL_ENABLED is true. Password recovery is being developed; recovery codes are not currently provided.
 
-New JWTs expire after one hour. Previously issued JWTs keep their existing expiry. Tokens remain in browser local storage. Sign-out clears local state, not an already copied token. Secure cookie sessions, refresh rotation, server-side session revocation and self-service account export/deletion remain separate work; this update does not claim complete production authentication hardening.
+New JWTs expire after one hour. Previously issued JWTs keep their existing expiry. Tokens remain in browser local storage. Sign-out clears local state, not an already copied token. Secure cookie sessions, refresh rotation, server-side session revocation and self-service account export/deletion are planned authentication enhancements.
+
+## Account policy API
+
+| Route | Access | Purpose |
+| --- | --- | --- |
+| GET /api/auth/registration-info | Public | Current daily allowance, reset time, input limit, registration switch and notice version |
+| GET /api/ai/usage | Signed-in account | Current account's remaining daily allowance; no other user identifier is accepted |
+| POST /api/auth/signup | Public, throttled | Requires privacyAcknowledged=true and the current privacyNoticeVersion in addition to account details |
+
+Successful registration stores privacyNoticeVersion and privacyAcknowledgedAt on the user record. Existing accounts keep these fields empty until a separate acknowledgement flow exists; the migration does not fabricate historical acceptance.
 
 ## Configuration
 
-The backend reads these settings from its environment. Safe defaults apply if they are omitted. The patch updates `.env.example`, never your real `.env`.
+The backend reads these settings from its environment. Safe defaults apply if they are omitted. Configuration keys are documented in `.env.example`; runtime credentials belong in environment-specific secret storage.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -33,7 +43,7 @@ Restart the backend after changing environment settings. Budget/quota value 0 de
 
 Extraction limits are unchanged: complete URL text can still be stored up to 600000 characters; file/text limits stay as before. However, **new AI processing now has an 8000-input-token default budget**, including prompts and chat history. Long sources may import successfully and then be rejected for new generation. No text is silently truncated. Existing compatible saved summaries/study sets remain usable without token counting or generation.
 
-If you deliberately want to prepare a long public article, increase AI_MAX_INPUT_TOKENS (maximum 100000), confirm your monthly and provider budgets, restart/rebuild as appropriate, and run public:prepare. Raising that input setting also increases the conservative reservation for each generation; this is intentional. Return to the smaller demo setting for public deployment.
+If you deliberately want to prepare a long public article, increase AI_MAX_INPUT_TOKENS (maximum 100000), confirm your monthly and provider budgets, restart/rebuild as appropriate, and run public:prepare. Raising that input setting also increases the conservative reservation for each generation; this is intentional. Return to the smaller application setting for public deployment.
 
 ## Spending and concurrency design
 
@@ -49,7 +59,7 @@ The month/day boundaries are UTC. Monthly allowance renews automatically each ca
 
 ### Provider safety net — manual account setting
 
-Set a separate Anthropic Console spending limit for the API workspace used by this application before public deployment. The patch cannot configure your Anthropic account. Use a dedicated API key/workspace where available. Check auto-reload/billing settings and current pricing. Keep the provider limit within your own budget: application estimates can differ from provider billing, and other apps may share your account.
+Set a separate Anthropic Console spending limit for the API workspace used by this application before public deployment. Provider account limits are configured independently of application settings. Use a dedicated API key/workspace where available. Check auto-reload/billing settings and current pricing. Keep the provider limit within your own budget: application estimates can differ from provider billing, and other apps may share your account.
 
 References:
 - https://platform.claude.com/docs/en/manage-claude/workspaces
@@ -61,9 +71,9 @@ References:
 
 Behind a reverse proxy, configure TRUST_PROXY with the actual proxy networks and restrict direct backend ingress. Incorrect trust may group visitors into one IP or let clients spoof forwarded headers. Do not blindly copy a hop count for a different hosting topology.
 
-HTTPS, production secrets, correct FRONTEND_URL/CORS, a private database and S3 bucket, backups and cost monitoring are still deployment tasks. This patch does not provision cloud resources. Account creation is open to unverified addresses, so multiple-account abuse remains possible; the global budget and account cap bound the demo exposure. Storage/upload abuse needs its own deployment limits.
+HTTPS, production secrets, correct FRONTEND_URL/CORS, a private database and S3 bucket, backups and cost monitoring are still deployment tasks. Cloud resources are managed separately from application configuration. Account creation is open to unverified addresses, so multiple-account abuse remains possible; the global budget and account cap bound the application exposure. Storage/upload abuse needs its own deployment limits.
 
-The Privacy Notice is updated to explain unverified accounts, missing recovery, usage accounting and local-storage sessions. Before public launch, fill in actual hosting/provider location and retention details rather than claiming EU-only processing or legal compliance without evidence.
+The Privacy Notice explains unverified accounts, acknowledgement records, password recovery, usage accounting and browser session storage. Operational documentation should identify actual hosting/provider location and retention settings.
 
 ## Tests
 

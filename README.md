@@ -1,6 +1,6 @@
 # AI Knowledge Workspace
 
-An Angular and NestJS application that turns documents and pasted text into summaries, conversational Q&A, flashcards and quizzes. PostgreSQL stores workspaces and reusable study results; private S3 storage holds original documents; Claude generates answers from the selected source.
+An Angular and NestJS application that turns documents, pasted text and public articles into summaries, conversational Q&A, flashcards and quizzes. PostgreSQL stores workspaces and reusable study results; private S3 storage holds original documents; Claude generates answers from the selected source.
 
 **TypeScript · Angular 19 · NestJS 11 · PostgreSQL · Prisma · AWS S3 · Anthropic Claude · Docker · GitHub Actions**
 
@@ -8,6 +8,8 @@ An Angular and NestJS application that turns documents and pasted text into summ
 
 ## Features
 
+- **Account registration:** email/password signup with privacy review, password confirmation and immediate account access. Email confirmation is not required; password recovery is being developed.
+- **Daily AI limits:** API-supplied daily limits and remaining usage, backed by persistent per-user quotas, a shared generation budget and request throttling. Existing summaries, flashcards and quizzes can be reopened without another generation.
 - **Private workspaces:** create, rename and delete workspaces, with grid and list views for organising reading material.
 - **Document sources:** upload text-based PDFs, DOCX and UTF-8 TXT files, or paste text; select between documents, open authorised temporary download links, replace files and remove sources.
 - **Streaming summaries and chat:** read responses as they arrive, stop generation, and ask follow-up questions about the selected source.
@@ -45,7 +47,7 @@ Switch sources, review a saved summary and ask questions from the same workspace
 
 Concurrent requests for the same study result share a generation within one backend process. Cancelled, incomplete and invalid structured outputs are not saved as completed results.
 
-Chat history is stored per user, source and source version. Follow-up prompts use a bounded selection of completed turns loaded from PostgreSQL; client-supplied history is not trusted. Notes are not automatically sent to Claude. The implementation sends selected-document text directly to the model; it does not use a vector database or claim a retrieval-augmented generation pipeline.
+Chat history is stored per user, source and source version. Follow-up prompts use a bounded selection of completed turns loaded from PostgreSQL; client-supplied history is not trusted. Notes are not automatically sent to Claude. The implementation sends selected-document text directly to the model; it uses whole-source context rather than a retrieval index.
 
 ## Architecture
 
@@ -66,9 +68,9 @@ flowchart TD
 | Database | PostgreSQL with Prisma schema and checked-in migrations |
 | Documents | PDF.js, bounded DOCX/XML extraction, UTF-8 text and private S3 object storage |
 | AI | Anthropic TypeScript SDK, action-specific prompts, streaming, structured-output validation and versioned result caching |
-| Delivery | Local Docker Compose configuration and GitHub Actions for builds, tests, migrations and container builds |
+| Delivery | Docker Compose configuration and GitHub Actions for builds, tests, migrations and container builds |
 
-## Run locally
+## Development setup
 
 Prerequisites: Node.js matching [`.nvmrc`](.nvmrc), npm, PostgreSQL, a private S3 bucket with appropriate AWS credentials, and a Claude API key for new generations.
 
@@ -89,7 +91,10 @@ Configure the backend environment:
 | `CLAUDE_MODEL` | Model identifier; defaults to `claude-haiku-4-5` |
 | `AWS_REGION`, `AWS_S3_BUCKET` | Private document bucket configuration |
 | AWS profile or local AWS credentials | Access to the configured document bucket |
-| `MAIL_ENABLED` | Defaults to `false` for local development |
+| `MAIL_ENABLED` | Optional email delivery; registration works with `false` |
+| `AI_USER_DAILY_LIMIT` | New AI responses per account/day; defaults to 3 |
+| `AI_MONTHLY_BUDGET_MICRO_USD` | Shared monthly reserved-cost allowance; defaults to 1000000 ($1) |
+| `AI_MAX_INPUT_TOKENS` | Full-prompt input allowance; defaults to 8000 |
 
 Start PostgreSQL using your local setup. Preserve an existing database and its volume; do not reset it as part of application startup.
 
@@ -111,7 +116,7 @@ npm start
 
 Open **http://localhost:4200**. The Angular development server proxies `/api` requests to NestJS on port 3000.
 
-Email registration and password recovery are paused in the default local configuration. Use an existing active account, or follow [local setup](docs/LOCAL_SETUP.md) to create a development account. Container setup is documented there as well.
+Create an account at `/auth/signup`, review the privacy notice and allowance, then sign in. Email confirmation is not required. Password recovery is being developed. See [environment setup](docs/LOCAL_SETUP.md) for containers and [account policy](docs/ACCOUNT_REGISTRATION.md) for configuration.
 
 ## Tests and verification
 
@@ -134,7 +139,7 @@ HTTP regression tests exercise real PostgreSQL, JWT login, workspace ownership, 
 
 Frontend tests cover authentication state, catalogue filtering/pagination, study interactions and viewport behaviour. CI also applies migrations to a fresh PostgreSQL service before running database-backed checks.
 
-For the local end-to-end checklist, see [manual acceptance checks](docs/MANUAL_ACCEPTANCE.md).
+For the end-to-end checklist, see [manual acceptance checks](docs/MANUAL_ACCEPTANCE.md).
 
 ## Scope and next steps
 
@@ -143,11 +148,11 @@ Files are limited to 5 MB and document/pasted-text sources to 120,000 extracted 
 Next increments:
 
 - Source citations and answer-quality evaluation.
-- Multi-source study and larger-document retrieval.
-- Collections, source citations and grounded-answer evaluation.
-- Chunking and retrieval when larger documents and multi-source questions require them.
+- Multi-source study and retrieval for larger documents.
+- Collections and YouTube transcripts.
+- Password recovery, verified email and enhanced session management.
 
-The application currently runs locally; a hosted deployment is not included in this repository's current delivery.
+Environment-specific hosting is configured independently of the application. The repository includes container definitions and CI checks; public URLs and runtime settings are supplied by the deployment environment.
 
 ## Privacy and asset attribution
 
@@ -169,7 +174,7 @@ Import a public HTTPS article through **Add source → Website URL** and review 
 
 Public details are read-only and never generate AI on page load. After backing up the database, applying migrations and building the backend, an operator prepares a curated entry with `npm run public:prepare -- renewable-energy --summary`. This fetches the source and may spend Claude API credits; omit `--summary` for extraction only. Use a workspace ID or slug to prepare one saved workspace, or `all` to process all currently public database workspaces sequentially. Failed sources remain link-only. Copying is offered only from the signed-in dashboard’s Public tab.
 
-URL articles support up to 600,000 extracted characters. Uncached URL AI requests are checked with the provider token-counting API against a 100,000-input-token application budget; over-budget content is rejected without truncation. Use `npm run public:prepare -- failed --summary` to retry only failed public workspaces.
+URL articles support up to 600,000 extracted characters. New AI requests count the complete prompt against AI_MAX_INPUT_TOKENS (8000 by default, configurable up to 100000); over-limit content is rejected without truncation. Daily and shared allowances apply to new generation, including public preparation. Use `npm run public:prepare -- failed --summary` to retry only failed public workspaces.
 
 See [URL/public setup and acceptance](docs/URL_PUBLIC_FEATURES.md) for limits, tests and deployment considerations.
 

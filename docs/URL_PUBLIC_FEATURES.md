@@ -1,4 +1,6 @@
-# URL sources, public previews and private copies
+# Article imports and public workspaces
+
+Private URL sources and public prepared snapshots share extraction and study services, with separate access controls.
 
 ## Product behaviour
 
@@ -6,7 +8,7 @@
 - **Refresh:** Source actions → Refresh article fetches the original URL again. Identical extracted text preserves the source version and study cache. Changed text increments the version and clears current study results; older chat remains isolated by version and notes retain their version labels. Failed refresh leaves saved content intact.
 - **Public details:** `/public-workspaces/:slug` is a separate read-only page. It shows original link, publisher/licence attribution, retrieval time, processing status and an optional completed saved summary. No notes, chat, source raw text, generation buttons or copy button appear there. Guest sign-in returns to Dashboard → Public.
 - **Private copy:** Only the signed-in dashboard Public cards offer Copy to my workspaces. Prepared snapshots create a new private workspace/source owned by the requesting account. Other users' notes, chats and memberships are never copied. Changing or deleting a copy cannot change the curated snapshot or another person's copy. Compatible summary caches are reused; incompatible caches regenerate on explicit request.
-- Six-item catalogue pagination, categories, existing photos and source links are preserved. Mobile clipping/hero-spacing fixes are included in this batch.
+- Six-item catalogue pagination, categories, existing photos and source links are preserved. Mobile clipping/hero-spacing fixes are included in these workflows.
 
 ## Setup
 
@@ -22,7 +24,7 @@ npm run build
 npm run start:dev
 ```
 
-Public catalogue metadata is stored in Workspace with isPublic=true; URL content and processing metadata live in the related Asset records. The database-catalogue correction transfers existing PublicSource data before removing that redundant table. See PUBLIC_DATABASE_CATALOGUE.md before applying this upgrade. It does not reset the database or delete private workspaces. The installer does not execute migrations or modify secrets. Do not use migrate reset/db push or delete volumes.
+Public catalogue metadata is stored in Workspace with isPublic=true; URL content and processing metadata live in the related Asset records. Migration history preserves existing public snapshots and private workspaces. See PUBLIC_DATABASE_CATALOGUE.md for schema management and catalogue administration.
 
 In another terminal:
 
@@ -62,11 +64,11 @@ This is a technical fetch policy, not a legal or malware certification:
 2. All resolved addresses must be public unicast. IPv4/IPv6 loopback, private, link-local, metadata, multicast, reserved and mapped/transition addresses are rejected.
 3. The actual HTTPS lookup is pinned to the validated address and family. Certificate validation/TLS hostname checking remain enabled. The request uses no connection pool, browser cookies, user authorization headers or ambient proxy agent.
 4. Every redirect is validated again, with at most three redirects and a 15-second network deadline. Curated entries additionally reject a final publisher hostname different from the listed publisher.
-5. HTML/text responses only; 2 MB response maximum, UTF-8 only, identity transfer encoding, bounded markup and 600,000 extracted URL characters. New URL generation requests (including prompts and chat history) are preflight-counted against a conservative 100,000-input-token application budget. Compatible cached outputs bypass the provider call. Documents/pasted text retain the 120,000-character limit. Unsupported compression/encoding, HTTP errors, known login/challenge/paywall indicators, tiny/no article text and overly large pages fail explicitly.
-6. JSDOM/Readability run without scripts or subresource loading. Imported content is stored as plain text; publisher HTML is not rendered. This MVP does not run a browser, bypass paywalls or log into third-party sites. Detection cannot prove that every possible login or paywall page has been recognised—review the extracted preview.
+5. HTML/text responses only; 2 MB response maximum, UTF-8 only, identity transfer encoding, bounded markup and 600,000 extracted URL characters. New URL generation requests (including prompts and chat history) are preflight-counted against AI_MAX_INPUT_TOKENS (8000 by default, configurable up to 100000). Compatible cached outputs bypass the provider call. Documents/pasted text retain the 120,000-character limit. Unsupported compression/encoding, HTTP errors, known login/challenge/paywall indicators, tiny/no article text and overly large pages fail explicitly.
+6. JSDOM/Readability run without scripts or subresource loading. Imported content is stored as plain text; publisher HTML is not rendered. The importer does not run a browser, bypass paywalls or log into third-party sites. Detection cannot prove that every possible login or paywall page has been recognised—review the extracted preview.
 7. Source instructions are treated as untrusted data in prompts. No source grants extra permissions or tools. This reduces exposure; it does not guarantee that an LLM is immune to misleading source content.
 
-Private imports/refreshes allow one in-flight request per account, ten attempts/hour/account, and four concurrent imports per backend process. Failed attempts count too. These are in-process MVP limits: use shared limits and outbound network controls before scaling to multiple instances. Public copying caps newly owned workspaces at 30/day/account. These controls do not replace overall AI spending limits needed before unrestricted public registration.
+Private imports/refreshes allow one in-flight request per account, ten attempts/hour/account, and four concurrent imports per backend process. Failed attempts count too. These are in-process request limits: use shared limits and outbound network controls before scaling to multiple instances. Public copying caps newly owned workspaces at 30/day/account. These controls do not replace overall AI spending limits needed before unrestricted public registration.
 
 Fetching without browser credentials and receiving readable content does not establish a right to republish it. Use authorised material. Curated previews retain the publisher, original URL and licence; summaries are labelled as AI-generated adaptations. Arbitrary private imports are not automatically published. Private URLs containing access tokens should not be submitted. No automatic universal licence/safety/privacy claim is made.
 
@@ -74,7 +76,7 @@ RAG is not needed for this bounded single-article flow. Large or multi-source re
 
 ## Manual acceptance
 
-1. Existing PDF/DOCX/TXT/paste/notes/saved-chat/expansion flows still work. Check both reported mobile screens at 393px and 320px widths.
+1. Existing PDF/DOCX/TXT/paste/notes/saved-chat/expansion flows still work. Check mobile layouts at 393px and 320px widths.
 2. Import a short public article. Preview readable text, verify URL badge/original link/publisher/time, and use summary, follow-up chat, flashcards and quiz. Refresh the browser, reselect the source if needed and verify chat restores.
 3. Try a local IP URL, HTTP URL, unsupported binary URL and a login/blocked page. A usable error appears, no invented summary/source is created, and an existing source remains intact after failed refresh.
 4. Prepare one curated entry without --summary: read-only details show processed status but no completed summary; a dashboard copy can still be studied privately.
@@ -85,12 +87,12 @@ RAG is not needed for this bounded single-article flow. Large or multi-source re
 9. Refresh an unchanged private URL: version/cache stay. A genuinely changed article starts another version; old chat remains read-only. Source refresh does not itself call Claude.
 10. Run tests/builds and latest CI before committing. Do not use your working database for automated HTTP tests; they need an isolated disposable database.
 
-## Automated verification for this batch
+## Automated verification for these workflows
 
 - Backend unit tests include unsafe URL/address rejection, DNS pinning, redirect checks/limits, transport limits, non-executing article extraction, restricted/invalid content and rate-limit accounting.
 - Real-PostgreSQL HTTP tests cover permission-before-fetch, private preview/AI/history access, cache reuse, source refresh/versioning, public field allowlists, operator preparation, failure states and independent private copies.
-- Browser walkthrough uses real PostgreSQL/JWT/article parsing with simulated publisher responses, S3 and Claude boundaries. Live publisher availability and your real provider configuration must be checked locally.
-- Production entrypoint/migrations and frontend/backend builds are verified. No Git operations or live paid API calls are performed by the installer.
+- Browser walkthrough uses real PostgreSQL/JWT/article parsing with simulated publisher responses, S3 and Claude boundaries. Live publisher availability and provider configuration are environment-specific integration checks.
+- Production entrypoint/migrations and frontend/backend builds are verified. Automated checks simulate external provider boundaries.
 
 ## Maintainer references
 

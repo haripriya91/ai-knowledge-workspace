@@ -38,9 +38,7 @@ describe('Persistent demo spending controls', () => {
     tx.demoAiUsage.aggregate.mockResolvedValue({
       _sum: { reservedMicroUsd: 999999 },
     });
-    await expect(budget.reserve('u', 500, 2000)).rejects.toThrow(
-      'Demo AI limit',
-    );
+    await expect(budget.reserve('u', 500, 2000)).rejects.toThrow('usage limit');
     expect(tx.demoAiUsage.create).not.toHaveBeenCalled();
   });
   it('rejects daily quota and concurrent generation', async () => {
@@ -58,10 +56,10 @@ describe('Persistent demo spending controls', () => {
     );
     delete process.env.AI_MONTHLY_BUDGET_MICRO_USD;
     await expect(budget.reserve('u', 8001, 2000)).rejects.toThrow(
-      'input-token',
+      'AI input limit',
     );
     process.env.AI_GENERATION_ENABLED = 'false';
-    await expect(budget.reserve('u', 1, 1)).rejects.toThrow('disabled');
+    await expect(budget.reserve('u', 1, 1)).rejects.toThrow('paused');
     process.env.CLAUDE_MODEL = 'claude-sonnet-4-5';
     expect(() => budget.model()).toThrow('Haiku');
   });

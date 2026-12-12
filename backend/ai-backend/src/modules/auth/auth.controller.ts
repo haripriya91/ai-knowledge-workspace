@@ -15,10 +15,20 @@ export class AuthController {
   // =========================
   // SIGNUP
   // =========================
+  @Get('registration-info')
+  registrationInfo() {
+    return this.authService.registrationInfo();
+  }
+
   @Throttle({ default: { limit: 3, ttl: 3600000 } })
   @Post('signup')
   signup(@Body() dto: SignupDto) {
-    return this.authService.signup(dto.email, dto.password, dto.name);
+    return this.authService.signup(
+      dto.email,
+      dto.password,
+      dto.name,
+      dto.privacyNoticeVersion,
+    );
   }
 
   // =========================

@@ -1,5 +1,7 @@
+import { PRIVACY_NOTICE_VERSION } from '../../../common/account-policy';
 import { Transform } from 'class-transformer';
 import {
+  Equals,
   IsEmail,
   IsString,
   MinLength,
@@ -8,6 +10,16 @@ import {
   ValidateBy,
 } from 'class-validator';
 export class SignupDto {
+  @Equals(true, {
+    message:
+      'Please review the Privacy Notice and acknowledge it before creating your account.',
+  })
+  privacyAcknowledged!: boolean;
+  @Equals(PRIVACY_NOTICE_VERSION, {
+    message:
+      'Please review the current Privacy Notice before creating your account.',
+  })
+  privacyNoticeVersion!: string;
   @Transform(({ value }) =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )

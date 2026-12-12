@@ -48,7 +48,7 @@ describe('Demo registration without email', () => {
   it('blocks capacity, duplicate and disabled registration', async () => {
     await expect(
       setup(50).service.signup('a@example.com', 'long-password-2026'),
-    ).rejects.toThrow('account limit');
+    ).rejects.toThrow('capacity');
     await expect(
       setup(0, {}).service.signup('a@example.com', 'long-password-2026'),
     ).rejects.toThrow('Unable to register');
@@ -71,12 +71,12 @@ describe('Demo registration without email', () => {
   });
   it('disables activation and recovery even with MAIL_ENABLED=true', async () => {
     const { service, mail } = setup();
-    await expect(service.activate('legacy')).rejects.toThrow('unavailable');
+    await expect(service.activate('legacy')).rejects.toThrow('not required');
     await expect(service.forgotPassword('a@example.com')).rejects.toThrow(
-      'unavailable',
+      'being developed',
     );
     await expect(service.resetPassword('token', 'password')).rejects.toThrow(
-      'unavailable',
+      'being developed',
     );
     expect(mail.sendForgotPassword).not.toHaveBeenCalled();
   });

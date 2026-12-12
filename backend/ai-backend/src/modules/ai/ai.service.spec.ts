@@ -269,10 +269,10 @@ describe('URL token-aware context budget', () => {
   it('blocks over-budget URL input before stream or summary generation', async () => {
     const { service, stream, create, db } = urlSetup(100001);
     await expect(service.processAiRequest('u', dto)).rejects.toThrow(
-      'demo limit',
+      'AI input limit',
     );
     await expect(service.preparePublicSummary(fullText)).rejects.toThrow(
-      'demo limit',
+      'AI input limit',
     );
     expect(stream).not.toHaveBeenCalled();
     expect(create).not.toHaveBeenCalled();
@@ -317,9 +317,9 @@ describe('URL token-aware context budget', () => {
 describe('AI generation budget coverage', () => {
   it('denies generation before provider use when reservation fails', async () => {
     const { service, stream, budget } = setup();
-    budget.reserve.mockRejectedValue(new Error('Demo AI limit reached'));
+    budget.reserve.mockRejectedValue(new Error('usage limit reached'));
     await expect(service.processAiRequest('u', dto)).rejects.toThrow(
-      'Demo AI limit',
+      'usage limit',
     );
     expect(stream).not.toHaveBeenCalled();
   });
@@ -333,7 +333,7 @@ describe('AI generation budget coverage', () => {
       expect.any(Object),
     );
     budget.enabled.mockImplementation(() => {
-      throw new Error('disabled');
+      throw new Error('paused');
     });
     await expect(service.processAiRequest('u', dto)).resolves.toMatchObject({
       meta: { source: 'cache' },

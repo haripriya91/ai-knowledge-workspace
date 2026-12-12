@@ -75,3 +75,97 @@ input:disabled {
 .button {
   text-align: center;
 }
+
+.signup-heading {
+  display: block;
+  position: relative;
+  margin-bottom: 8px;
+}
+.signup-heading h1 {
+  display: inline;
+  margin: 0;
+}
+.signup-heading app-info-tip {
+  margin-inline-start: 0;
+}
+.privacy-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 24px;
+  color: var(--text);
+  background: var(--surface, #fff);
+  line-height: 1.6;
+}
+.privacy-dialog::backdrop {
+  background: #10232bb3;
+}
+.privacy-dialog h2 {
+  font-size: 1.4rem;
+  margin: 0 0 12px;
+}
+.privacy-dialog p,
+.privacy-dialog ul {
+  margin: 12px 0;
+}
+.privacy-dialog ul {
+  padding-left: 22px;
+}
+.privacy-dialog a {
+  text-decoration: underline;
+}
+.privacy-check {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  width: 100%;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.privacy-check input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  align-self: start;
+  margin-block-start: 1px;
+}
+.dialog-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+}
+.dialog-actions .button {
+  margin: 0;
+}
+.privacy-dialog .button.secondary {
+  color: var(--text);
+  background: #fff;
+  border: 1px solid var(--line);
+}
+@media (max-width: 480px) {
+  .privacy-dialog {
+    padding: 18px;
+  }
+  .dialog-actions {
+    flex-direction: column-reverse;
+  }
+}
+
+.heading-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  vertical-align: baseline;
+}

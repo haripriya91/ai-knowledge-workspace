@@ -23,6 +23,8 @@ model User {
   updatedAt        DateTime        @updatedAt
   isActive         Boolean         @default(false)
   emailVerified    Boolean         @default(false)
+  privacyNoticeVersion String?
+  privacyAcknowledgedAt DateTime?
   activationToken  String?
   resetToken       String?
   resetTokenExpiry DateTime?
